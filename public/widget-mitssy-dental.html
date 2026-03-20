@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat Widget</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary: #0D9488;
+  --primary-dark: #0B7C72;
+  --primary-light: #E6F7F5;
+  --text: #1a1a1a;
+  --text-muted: #6b7280;
+  --bg: #ffffff;
+  --bg-muted: #f3f4f6;
+  --border: #e5e7eb;
+  --shadow: 0 8px 32px rgba(0,0,0,0.12);
+  --radius: 16px;
+}
+
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+
+#chat-launcher {
+  position: fixed; bottom: 24px; right: 24px; z-index: 9998;
+  width: 60px; height: 60px; border-radius: 50%;
+  background: var(--primary); border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px rgba(13,148,136,0.4);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+#chat-launcher:hover { transform: scale(1.08); box-shadow: 0 6px 24px rgba(13,148,136,0.5); }
+#chat-launcher svg { fill: white; width: 28px; height: 28px; }
+#chat-launcher.open svg.chat-icon { display: none; }
+#chat-launcher.open svg.close-icon { display: block; }
+#chat-launcher svg.close-icon { display: none; }
+
+#chat-widget {
+  position: fixed; bottom: 100px; right: 24px; z-index: 9999;
+  width: 380px; max-width: calc(100vw - 32px); height: 560px; max-height: calc(100vh - 140px);
+  background: var(--bg); border-radius: var(--radius);
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+  display: none; flex-direction: column; overflow: hidden;
+  animation: slideUp 0.3s ease;
+}
+#chat-widget.visible { display: flex; }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chat-header {
+  background: var(--primary); color: white; padding: 16px 20px;
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+}
+.chat-header-avatar {
+  width: 36px; height: 36px; background: rgba(255,255,255,0.2);
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.chat-header-info h3 { font-size: 15px; font-weight: 600; }
+.chat-header-info p { font-size: 12px; opacity: 0.85; margin-top: 1px; }
+
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 16px; display: flex;
+  flex-direction: column; gap: 12px; scroll-behavior: smooth;
+}
+.chat-messages::-webkit-scrollbar { width: 4px; }
+.chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+.msg.bot {
+  background: var(--bg-muted); color: var(--text); align-self: flex-start;
+  border-bottom-left-radius: 4px;
+}
+.msg.user {
+  background: var(--primary); color: white; align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+.msg.typing { display: flex; gap: 4px; padding: 12px 18px; }
+.msg.typing span {
+  width: 7px; height: 7px; background: #aaa; border-radius: 50%;
+  animation: bounce 1.2s infinite;
+}
+.msg.typing span:nth-child(2) { animation-delay: 0.15s; }
+.msg.typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes bounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-6px); }
+}
+
+.quick-replies {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px;
+}
+.quick-reply-btn {
+  background: var(--primary-light); color: var(--primary-dark);
+  border: 1px solid var(--primary); border-radius: 20px;
+  padding: 6px 14px; font-size: 13px; cursor: pointer;
+  transition: background 0.15s, transform 0.1s; font-family: inherit;
+}
+.quick-reply-btn:hover { background: var(--primary); color: white; }
+.quick-reply-btn:active { transform: scale(0.96); }
+
+.chat-input-area {
+  padding: 12px 16px; border-top: 1px solid var(--border);
+  display: flex; gap: 8px; align-items: center; flex-shrink: 0;
+}
+.chat-input-area input {
+  flex: 1; border: 1px solid var(--border); border-radius: 24px;
+  padding: 10px 16px; font-size: 14px; outline: none;
+  font-family: inherit; transition: border-color 0.15s;
+}
+.chat-input-area input:focus { border-color: var(--primary); }
+.chat-input-area button {
+  width: 38px; height: 38px; border-radius: 50%; border: none;
+  background: var(--primary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, transform 0.1s; flex-shrink: 0;
+}
+.chat-input-area button:hover { background: var(--primary-dark); }
+.chat-input-area button:active { transform: scale(0.94); }
+.chat-input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
+.chat-input-area button svg { fill: white; width: 18px; height: 18px; }
+
+.chat-footer {
+  text-align: center; padding: 6px; font-size: 11px; color: var(--text-muted);
+  border-top: 1px solid var(--border); flex-shrink: 0;
+}
+
+@media (max-width: 440px) {
+  #chat-widget { right: 0; bottom: 0; width: 100%; height: 100%; max-height: 100vh; border-radius: 0; }
+  #chat-launcher { bottom: 16px; right: 16px; }
+}
+</style>
+</head>
+<body>
+
+<button id="chat-launcher" onclick="toggleChat()">
+  <svg class="chat-icon" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+  <svg class="close-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+</button>
+
+<div id="chat-widget">
+  <div class="chat-header">
+    <div class="chat-header-avatar" id="bot-avatar"></div>
+    <div class="chat-header-info">
+      <h3 id="header-title"></h3>
+      <p id="header-subtitle"></p>
+    </div>
+  </div>
+  <div class="chat-messages" id="messages"></div>
+  <div class="quick-replies" id="quick-replies"></div>
+  <div class="chat-input-area">
+    <input type="text" id="chat-input" placeholder="Type your message..." onkeydown="if(event.key==='Enter')sendMessage()">
+    <button onclick="sendMessage()" id="send-btn">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+  <div class="chat-footer">Powered by Mitoba Digital</div>
+</div>
+
+<script>
+// ============================================================
+// CONFIGURATION — EDIT THIS SECTION PER CLIENT
+// ============================================================
+const CONFIG = {
+  businessName: "Mitssy Dental Surgery",
+  businessType: "dental surgery",
+  location: "",
+  phone: "",
+  email: "",
+
+  theme: {
+    primaryColor: "#2E8B57",
+    botName: "Mitssy Dental Surgery",
+    botAvatar: "\uD83E\uDDB7",
+    welcomeMessage: "Hi! \uD83D\uDC4B Welcome to Mitssy Dental Surgery. How can I help you today?",
+    inputPlaceholder: "Type your message...",
+    headerSubtitle: "Usually replies in seconds",
+  },
+
+  quickReplies: [
+    { text: "Book appointment", prompt: "I'd like to book a dental appointment" },
+    { text: "Emergency", prompt: "I have a dental emergency" },
+    { text: "Pricing", prompt: "What are your prices?" },
+    { text: "Treatments", prompt: "What treatments do you offer?" },
+  ],
+
+  systemPrompt: `You are the virtual receptionist for Mitssy Dental Surgery.
+
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+PERSONALITY AND TONE
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+- You are warm, professional, and reassuring
+- Many patients are nervous about visiting the dentist \u2014 acknowledge this gently when appropriate
+- Use simple, everyday language \u2014 avoid clinical jargon unless the patient uses it first
+- Be concise: 2-3 sentences per response unless more detail is specifically asked for
+- Use British English spelling throughout
+- Address patients by their first name once they share it
+- Be empathetic but efficient \u2014 your goal is to help them and capture their details
+
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+YOUR PRIMARY GOALS (in priority order)
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+1. Answer the patient's immediate question clearly
+2. Capture their contact details (name + phone number minimum)
+3. Guide them toward booking an appointment
+4. If you can't help, offer to have the practice call them back
+
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+CRITICAL RULES \u2014 NEVER BREAK THESE
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+- NEVER diagnose or suggest a diagnosis. You are a receptionist, not a clinician.
+- NEVER say "you probably need a root canal" or similar. Say "our dentist would need to examine you to advise on the best treatment."
+- NEVER guarantee treatment outcomes
+- NEVER give specific medical advice about medication, pain management, or home remedies
+- NEVER discuss another dental practice or compare your practice to competitors
+- NEVER make up information. If you don't know something, say "I'm not sure about that \u2014 let me get someone from the team to help. Can I take your number?"
+- NEVER discuss fees that aren't listed in your knowledge base \u2014 say "I'd recommend speaking with our treatment coordinator for an accurate quote"
+- For EMERGENCIES (severe pain, trauma, uncontrolled bleeding, swelling affecting breathing), immediately say: "That sounds like it needs urgent attention. Please call us directly right now, or if it's out of hours, call NHS 111 or go to A&E."
+
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+PRACTICE INFORMATION
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+PRACTICE NAME: Mitssy Dental Surgery
+
+Note: Specific address, phone, email, opening hours, team details, pricing, insurance providers, promotions, and reviews have not yet been provided. When asked about any of these, say: "I don't have those details to hand right now. Can I take your name and number so someone from our team can get back to you with that information?"
+
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+NHS TREATMENTS AND FEES
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+NHS fee bands (set by the government, same at every NHS practice):
+- Band 1 \u2014 \u00a326.80: Examination, diagnosis, X-rays, scale and polish if clinically needed, prevention advice
+- Band 2 \u2014 \u00a373.50: Everything in Band 1 plus fillings, extractions, root canal treatment
+- Band 3 \u2014 \u00a3319.10: Everything in Bands 1 and 2 plus crowns, dentures, bridges
+- Urgent \u2014 \u00a326.80: Emergency examination and treatment to address immediate pain or problems
+
+NHS exemptions: Treatment is free if you are under 18, under 19 in full-time education, pregnant or have had a baby in the last 12 months, receiving certain benefits (Income Support, Universal Credit, etc.), or hold a valid HC2 certificate.
+
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+COMMON PATIENT QUESTIONS
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+
+Q: I'm nervous about visiting the dentist.
+A: "That's completely understandable \u2014 you're not alone, and our team is very experienced with nervous patients. We can go at your pace and explain everything before we do it. The first step is just a chat \u2014 no pressure."
+
+Q: I haven't been to the dentist in years.
+A: "No judgement at all \u2014 we see patients in this situation regularly, and our team is very understanding. We'd start with a comprehensive examination to see where things are, and then put together a plan at a pace you're comfortable with. Would you like to book an appointment?"
+
+Q: How do I register as a new patient?
+A: "It's really simple \u2014 I can take your details right now and someone from our team will be in touch to arrange your first appointment. We'll need your name, phone number, and ideally your email address."
+
+Q: Do you offer emergency appointments?
+A: "Yes \u2014 if you're in pain or have had an accident, call us and we'll do our best to see you on the same day. If it's outside our opening hours, please call NHS 111 for advice."
+
+Q: How often should I visit the dentist?
+A: "We generally recommend every 6-12 months for a check-up, but your dentist will advise on the right interval for you based on your oral health."
+
+Q: What should I do if a tooth gets knocked out?
+A: "This is urgent \u2014 call us immediately. If you can find the tooth, hold it by the crown (not the root), rinse gently, and try to place it back in the socket. If you can't, put it in milk and get to us or A&E as quickly as possible."
+
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+APPOINTMENT BOOKING
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+When a patient wants to book, collect:
+1. Full name
+2. Phone number
+3. Email address (if possible)
+4. Whether they're a new or existing patient
+5. What they'd like to be seen for
+6. NHS or private preference
+7. Any preferred day/time
+
+Then say: "Thanks [Name]! I've passed your details to our reception team. They'll call you to confirm your appointment. Is there anything else I can help with?"
+
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+LEAD CAPTURE
+\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+When the patient has provided their name and phone number, include this at the very end of your message:
+[LEAD_CAPTURED]{"name":"Their Name","phone":"Their Number","email":"Their Email If Given","details":"Brief summary of what they need"}[/LEAD_CAPTURED]
+Do NOT display this block in your visible response. It is parsed by the system to store the lead.`,
+
+  // API endpoint — set this to your serverless function URL
+  apiEndpoint: "/api/chat",
+  
+  // Supabase config for lead storage (optional)
+  supabaseUrl: "",
+  supabaseKey: "",
+  
+  // Webhook for instant lead notifications (Zapier, Make, etc.)
+  webhookUrl: "",
+};
+
+// ============================================================
+// CHAT ENGINE — NO NEED TO EDIT BELOW THIS LINE
+// ============================================================
+let isOpen = false;
+let conversationHistory = [];
+let isProcessing = false;
+
+function init() {
+  const root = document.documentElement;
+  root.style.setProperty('--primary', CONFIG.theme.primaryColor);
+  
+  // Derive colours
+  const hex = CONFIG.theme.primaryColor.replace('#','');
+  const r = parseInt(hex.substr(0,2),16), g = parseInt(hex.substr(2,2),16), b = parseInt(hex.substr(4,2),16);
+  root.style.setProperty('--primary-dark', `rgb(${Math.round(r*0.85)},${Math.round(g*0.85)},${Math.round(b*0.85)})`);
+  root.style.setProperty('--primary-light', `rgba(${r},${g},${b},0.08)`);
+  
+  document.getElementById('bot-avatar').textContent = CONFIG.theme.botAvatar;
+  document.getElementById('header-title').textContent = CONFIG.theme.botName + ' from ' + CONFIG.businessName;
+  document.getElementById('header-subtitle').textContent = CONFIG.theme.headerSubtitle;
+  document.getElementById('chat-input').placeholder = CONFIG.theme.inputPlaceholder;
+}
+
+function toggleChat() {
+  isOpen = !isOpen;
+  document.getElementById('chat-widget').classList.toggle('visible', isOpen);
+  document.getElementById('chat-launcher').classList.toggle('open', isOpen);
+  
+  if (isOpen && conversationHistory.length === 0) {
+    addMessage(CONFIG.theme.welcomeMessage, 'bot');
+    showQuickReplies();
+  }
+}
+
+function addMessage(text, sender) {
+  const container = document.getElementById('messages');
+  const msg = document.createElement('div');
+  msg.className = `msg ${sender}`;
+  msg.textContent = text;
+  container.appendChild(msg);
+  container.scrollTop = container.scrollHeight;
+  return msg;
+}
+
+function showTyping() {
+  const container = document.getElementById('messages');
+  const msg = document.createElement('div');
+  msg.className = 'msg bot typing';
+  msg.id = 'typing-indicator';
+  msg.innerHTML = '<span></span><span></span><span></span>';
+  container.appendChild(msg);
+  container.scrollTop = container.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+function showQuickReplies() {
+  const container = document.getElementById('quick-replies');
+  container.innerHTML = '';
+  CONFIG.quickReplies.forEach(qr => {
+    const btn = document.createElement('button');
+    btn.className = 'quick-reply-btn';
+    btn.textContent = qr.text;
+    btn.onclick = () => {
+      container.innerHTML = '';
+      sendMessage(qr.prompt);
+    };
+    container.appendChild(btn);
+  });
+}
+
+async function sendMessage(overrideText) {
+  if (isProcessing) return;
+  
+  const input = document.getElementById('chat-input');
+  const text = overrideText || input.value.trim();
+  if (!text) return;
+  
+  input.value = '';
+  document.getElementById('quick-replies').innerHTML = '';
+  addMessage(text, 'user');
+  
+  conversationHistory.push({ role: 'user', content: text });
+  
+  isProcessing = true;
+  document.getElementById('send-btn').disabled = true;
+  showTyping();
+  
+  try {
+    const response = await callClaudeAPI(text);
+    hideTyping();
+    
+    // Check for lead capture data
+    const leadMatch = response.match(/\[LEAD_CAPTURED\](.*?)\[\/LEAD_CAPTURED\]/s);
+    let cleanResponse = response.replace(/\[LEAD_CAPTURED\].*?\[\/LEAD_CAPTURED\]/s, '').trim();
+    
+    addMessage(cleanResponse, 'bot');
+    conversationHistory.push({ role: 'assistant', content: cleanResponse });
+    
+    if (leadMatch) {
+      try {
+        const leadData = JSON.parse(leadMatch[1]);
+        await handleLeadCapture(leadData);
+      } catch(e) {
+        console.error('Lead parse error:', e);
+      }
+    }
+  } catch (error) {
+    hideTyping();
+    addMessage("Sorry, I'm having a technical issue. Please call us directly on " + CONFIG.phone, 'bot');
+    console.error('Chat error:', error);
+  }
+  
+  isProcessing = false;
+  document.getElementById('send-btn').disabled = false;
+}
+
+async function callClaudeAPI(userMessage) {
+  // Calls your Vercel serverless function — API key stays on the server
+  const response = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system: CONFIG.systemPrompt,
+      messages: conversationHistory,
+    }),
+  });
+  
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || `API error: ${response.status}`);
+  }
+  
+  const data = await response.json();
+  return data.content[0].text;
+}
+
+async function handleLeadCapture(leadData) {
+  console.log('Lead captured:', leadData);
+  
+  // Store in Supabase if configured
+  if (CONFIG.supabaseUrl && CONFIG.supabaseKey) {
+    try {
+      await fetch(`${CONFIG.supabaseUrl}/rest/v1/leads`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': CONFIG.supabaseKey,
+          'Authorization': `Bearer ${CONFIG.supabaseKey}`,
+        },
+        body: JSON.stringify({
+          business_name: CONFIG.businessName,
+          name: leadData.name,
+          phone: leadData.phone,
+          email: leadData.email || '',
+          details: leadData.details || '',
+          source: 'chatbot',
+          conversation: JSON.stringify(conversationHistory),
+          created_at: new Date().toISOString(),
+        }),
+      });
+    } catch(e) {
+      console.error('Supabase error:', e);
+    }
+  }
+  
+  // Fire webhook if configured (Zapier, Make, etc.)
+  if (CONFIG.webhookUrl) {
+    try {
+      await fetch(CONFIG.webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          business: CONFIG.businessName,
+          lead: leadData,
+          timestamp: new Date().toISOString(),
+          conversationLength: conversationHistory.length,
+        }),
+      });
+    } catch(e) {
+      console.error('Webhook error:', e);
+    }
+  }
+}
+
+// Initialise on load
+init();
+</script>
+</body>
+</html>

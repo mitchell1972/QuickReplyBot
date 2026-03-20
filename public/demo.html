@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuickReplyBot Demo</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #ffffff; color: #1a1a1a; padding: 48px 24px;
+    max-width: 720px; margin: 0 auto; line-height: 1.6;
+  }
+  h1 { font-size: 32px; font-weight: 700; margin-bottom: 8px; }
+  .subtitle { font-size: 16px; color: #6b7280; margin-bottom: 40px; }
+  h2 { font-size: 20px; font-weight: 600; margin-top: 40px; margin-bottom: 12px; }
+  p { margin-bottom: 16px; font-size: 15px; color: #374151; }
+  .code-block {
+    background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 8px;
+    padding: 16px 20px; font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 13px; line-height: 1.6; overflow-x: auto;
+    white-space: pre; color: #1f2937; margin-bottom: 24px;
+  }
+  .highlight { color: #0D9488; font-weight: 500; }
+  .note {
+    background: #F0FDFA; border-left: 3px solid #0D9488;
+    padding: 12px 16px; border-radius: 0 8px 8px 0;
+    font-size: 14px; color: #374151; margin-bottom: 24px;
+  }
+  hr { border: none; border-top: 1px solid #e5e7eb; margin: 32px 0; }
+</style>
+</head>
+<body>
+
+<h1>QuickReplyBot Demo</h1>
+<p class="subtitle">AI-powered chat widget for your website. Click the chat button in the bottom-right corner to try it out.</p>
+
+<hr>
+
+<h2>How to embed on your website</h2>
+<p>Add a single script tag before the closing <code>&lt;/body&gt;</code> tag of your website. Replace <span class="highlight">your-slug</span> with your assigned client slug.</p>
+
+<div class="code-block">&lt;script src="https://your-domain.vercel.app/embed-dynamic.js" data-slug="<span class="highlight">your-slug</span>"&gt;&lt;/script&gt;</div>
+
+<div class="note">Your slug is a unique identifier assigned when your account is created (e.g. <code>mitssy-dental</code>, <code>acme-plumbing</code>). Contact us if you don't know yours.</div>
+
+<h2>Example: Dental clinic</h2>
+<div class="code-block">&lt;script src="https://your-domain.vercel.app/embed-dynamic.js" data-slug="mitssy-dental"&gt;&lt;/script&gt;</div>
+
+<h2>Example: Local plumber</h2>
+<div class="code-block">&lt;script src="https://your-domain.vercel.app/embed-dynamic.js" data-slug="acme-plumbing"&gt;&lt;/script&gt;</div>
+
+<h2>How it works</h2>
+<p>1. The embed script reads the <code>data-slug</code> attribute from the script tag.</p>
+<p>2. It creates a floating chat button and an iframe that loads <code>/widget.html?slug=your-slug</code>.</p>
+<p>3. The widget fetches your business configuration (name, colours, quick replies, system prompt) from the <code>/api/config</code> endpoint.</p>
+<p>4. When a visitor chats and shares their contact details, the lead is automatically sent to <code>/api/lead</code> and any configured webhooks.</p>
+
+<hr>
+
+<p style="text-align:center;color:#6b7280;font-size:13px;">Powered by Mitoba Digital</p>
+
+<!-- Embed the dynamic widget with the "demo" slug -->
+<script src="/embed-dynamic.js" data-slug="demo"></script>
+
+</body>
+</html>

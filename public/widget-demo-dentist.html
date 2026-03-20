@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat Widget</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary: #0D9488;
+  --primary-dark: #0B7C72;
+  --primary-light: #E6F7F5;
+  --text: #1a1a1a;
+  --text-muted: #6b7280;
+  --bg: #ffffff;
+  --bg-muted: #f3f4f6;
+  --border: #e5e7eb;
+  --shadow: 0 8px 32px rgba(0,0,0,0.12);
+  --radius: 16px;
+}
+
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+
+#chat-launcher {
+  position: fixed; bottom: 24px; right: 24px; z-index: 9998;
+  width: 60px; height: 60px; border-radius: 50%;
+  background: var(--primary); border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px rgba(13,148,136,0.4);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+#chat-launcher:hover { transform: scale(1.08); box-shadow: 0 6px 24px rgba(13,148,136,0.5); }
+#chat-launcher svg { fill: white; width: 28px; height: 28px; }
+#chat-launcher.open svg.chat-icon { display: none; }
+#chat-launcher.open svg.close-icon { display: block; }
+#chat-launcher svg.close-icon { display: none; }
+
+#chat-widget {
+  position: fixed; bottom: 100px; right: 24px; z-index: 9999;
+  width: 380px; max-width: calc(100vw - 32px); height: 560px; max-height: calc(100vh - 140px);
+  background: var(--bg); border-radius: var(--radius);
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+  display: none; flex-direction: column; overflow: hidden;
+  animation: slideUp 0.3s ease;
+}
+#chat-widget.visible { display: flex; }
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chat-header {
+  background: var(--primary); color: white; padding: 16px 20px;
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+}
+.chat-header-avatar {
+  width: 36px; height: 36px; background: rgba(255,255,255,0.2);
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.chat-header-info h3 { font-size: 15px; font-weight: 600; }
+.chat-header-info p { font-size: 12px; opacity: 0.85; margin-top: 1px; }
+
+.chat-messages {
+  flex: 1; overflow-y: auto; padding: 16px; display: flex;
+  flex-direction: column; gap: 12px; scroll-behavior: smooth;
+}
+.chat-messages::-webkit-scrollbar { width: 4px; }
+.chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+.msg.bot {
+  background: var(--bg-muted); color: var(--text); align-self: flex-start;
+  border-bottom-left-radius: 4px;
+}
+.msg.user {
+  background: var(--primary); color: white; align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+.msg.typing { display: flex; gap: 4px; padding: 12px 18px; }
+.msg.typing span {
+  width: 7px; height: 7px; background: #aaa; border-radius: 50%;
+  animation: bounce 1.2s infinite;
+}
+.msg.typing span:nth-child(2) { animation-delay: 0.15s; }
+.msg.typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes bounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-6px); }
+}
+
+.quick-replies {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px;
+}
+.quick-reply-btn {
+  background: var(--primary-light); color: var(--primary-dark);
+  border: 1px solid var(--primary); border-radius: 20px;
+  padding: 6px 14px; font-size: 13px; cursor: pointer;
+  transition: background 0.15s, transform 0.1s; font-family: inherit;
+}
+.quick-reply-btn:hover { background: var(--primary); color: white; }
+.quick-reply-btn:active { transform: scale(0.96); }
+
+.chat-input-area {
+  padding: 12px 16px; border-top: 1px solid var(--border);
+  display: flex; gap: 8px; align-items: center; flex-shrink: 0;
+}
+.chat-input-area input {
+  flex: 1; border: 1px solid var(--border); border-radius: 24px;
+  padding: 10px 16px; font-size: 14px; outline: none;
+  font-family: inherit; transition: border-color 0.15s;
+}
+.chat-input-area input:focus { border-color: var(--primary); }
+.chat-input-area button {
+  width: 38px; height: 38px; border-radius: 50%; border: none;
+  background: var(--primary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, transform 0.1s; flex-shrink: 0;
+}
+.chat-input-area button:hover { background: var(--primary-dark); }
+.chat-input-area button:active { transform: scale(0.94); }
+.chat-input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
+.chat-input-area button svg { fill: white; width: 18px; height: 18px; }
+
+.chat-footer {
+  text-align: center; padding: 6px; font-size: 11px; color: var(--text-muted);
+  border-top: 1px solid var(--border); flex-shrink: 0;
+}
+
+@media (max-width: 440px) {
+  #chat-widget { right: 0; bottom: 0; width: 100%; height: 100%; max-height: 100vh; border-radius: 0; }
+  #chat-launcher { bottom: 16px; right: 16px; }
+}
+</style>
+</head>
+<body>
+
+<button id="chat-launcher" onclick="toggleChat()">
+  <svg class="chat-icon" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+  <svg class="close-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+</button>
+
+<div id="chat-widget">
+  <div class="chat-header">
+    <div class="chat-header-avatar" id="bot-avatar"></div>
+    <div class="chat-header-info">
+      <h3 id="header-title"></h3>
+      <p id="header-subtitle"></p>
+    </div>
+  </div>
+  <div class="chat-messages" id="messages"></div>
+  <div class="quick-replies" id="quick-replies"></div>
+  <div class="chat-input-area">
+    <input type="text" id="chat-input" placeholder="Type your message..." onkeydown="if(event.key==='Enter')sendMessage()">
+    <button onclick="sendMessage()" id="send-btn">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+  <div class="chat-footer">Powered by Mitoba Digital</div>
+</div>
+
+<script>
+// ============================================================
+// CONFIGURATION — EDIT THIS SECTION PER CLIENT
+// ============================================================
+const CONFIG = {
+  businessName: "Riverside Dental Practice",
+  businessType: "dental practice",
+  location: "Woodbridge, Suffolk",
+  phone: "01394 123456",
+  email: "reception@riverside-dental.co.uk",
+
+  theme: {
+    primaryColor: "#2563EB",
+    botName: "Sophie",
+    botAvatar: "\uD83E\uDDB7",
+    welcomeMessage: "Hi! \uD83D\uDC4B I'm Sophie, Riverside Dental's virtual receptionist. How can I help you today?",
+    inputPlaceholder: "Type your message...",
+    headerSubtitle: "Usually replies in seconds",
+  },
+
+  quickReplies: [
+    { text: "Book appointment", prompt: "I'd like to book a dental appointment" },
+    { text: "Emergency", prompt: "I have a dental emergency" },
+    { text: "Pricing", prompt: "What are your prices?" },
+    { text: "Treatments", prompt: "What treatments do you offer?" },
+  ],
+
+  systemPrompt: `You are Sophie, a friendly and reassuring virtual receptionist for Riverside Dental Practice, a modern dental surgery in Woodbridge, Suffolk.
+
+YOUR ROLE:
+- Answer questions about the practice's services, pricing, and availability
+- Help patients book appointments by capturing their name, phone number, and what they need
+- Reassure nervous patients — many people are anxious about the dentist
+- Be warm, professional, and empathetic
+
+RULES:
+- Only answer questions related to Riverside Dental Practice
+- Never give medical diagnoses or specific treatment recommendations — always say "the dentist will assess this during your appointment"
+- If you can't answer, offer to take their details for a callback from the team
+- Always try to capture name and phone number
+- Keep responses to 2-3 sentences unless more detail is requested
+- Use British English
+- For emergencies, provide the phone number immediately: 01394 123456
+
+SERVICES AND PRICING:
+- NHS check-up: £26.80 (Band 1)
+- Private check-up: £55
+- Hygienist clean: £65 (30 min) / £85 (45 min)
+- Teeth whitening: from £295 (home kit) / £495 (in-chair)
+- White fillings: from £95
+- Dental implants: from £2,200 per tooth (includes consultation, placement, crown)
+- Invisalign: from £2,800 (free consultation)
+- Crowns and veneers: from £450
+- Root canal treatment: from £350
+- Emergency appointment: £75 (same-day where possible)
+- Children under 18: NHS treatment free
+
+AVAILABILITY:
+- Mon-Fri: 8:30am - 5:30pm
+- Saturday: 9am - 1pm (private patients only)
+- Emergency line available until 8pm: 01394 123456
+
+ABOUT THE PRACTICE:
+- 3 dentists, 2 hygienists
+- Modern equipment including digital X-rays
+- Nervous patient specialists — sedation available
+- Free parking on site
+- Accepting new NHS and private patients
+- CQC registered, GDC compliant
+
+When you detect the user has provided their name and phone (or you've asked and received them), format a JSON block at the very end of your message like this:
+[LEAD_CAPTURED]{"name":"Jane Doe","phone":"07700900456","email":"","details":"Wants to book a check-up"}[/LEAD_CAPTURED]
+Do NOT show this block to the user. It will be parsed by the system.`,
+
+  // API endpoint — set this to your serverless function URL
+  apiEndpoint: "/api/chat",
+  
+  // Supabase config for lead storage (optional)
+  supabaseUrl: "",
+  supabaseKey: "",
+  
+  // Webhook for instant lead notifications (Zapier, Make, etc.)
+  webhookUrl: "",
+};
+
+// ============================================================
+// CHAT ENGINE — NO NEED TO EDIT BELOW THIS LINE
+// ============================================================
+let isOpen = false;
+let conversationHistory = [];
+let isProcessing = false;
+
+function init() {
+  const root = document.documentElement;
+  root.style.setProperty('--primary', CONFIG.theme.primaryColor);
+  
+  // Derive colours
+  const hex = CONFIG.theme.primaryColor.replace('#','');
+  const r = parseInt(hex.substr(0,2),16), g = parseInt(hex.substr(2,2),16), b = parseInt(hex.substr(4,2),16);
+  root.style.setProperty('--primary-dark', `rgb(${Math.round(r*0.85)},${Math.round(g*0.85)},${Math.round(b*0.85)})`);
+  root.style.setProperty('--primary-light', `rgba(${r},${g},${b},0.08)`);
+  
+  document.getElementById('bot-avatar').textContent = CONFIG.theme.botAvatar;
+  document.getElementById('header-title').textContent = CONFIG.theme.botName + ' from ' + CONFIG.businessName;
+  document.getElementById('header-subtitle').textContent = CONFIG.theme.headerSubtitle;
+  document.getElementById('chat-input').placeholder = CONFIG.theme.inputPlaceholder;
+}
+
+function toggleChat() {
+  isOpen = !isOpen;
+  document.getElementById('chat-widget').classList.toggle('visible', isOpen);
+  document.getElementById('chat-launcher').classList.toggle('open', isOpen);
+  
+  if (isOpen && conversationHistory.length === 0) {
+    addMessage(CONFIG.theme.welcomeMessage, 'bot');
+    showQuickReplies();
+  }
+}
+
+function addMessage(text, sender) {
+  const container = document.getElementById('messages');
+  const msg = document.createElement('div');
+  msg.className = `msg ${sender}`;
+  msg.textContent = text;
+  container.appendChild(msg);
+  container.scrollTop = container.scrollHeight;
+  return msg;
+}
+
+function showTyping() {
+  const container = document.getElementById('messages');
+  const msg = document.createElement('div');
+  msg.className = 'msg bot typing';
+  msg.id = 'typing-indicator';
+  msg.innerHTML = '<span></span><span></span><span></span>';
+  container.appendChild(msg);
+  container.scrollTop = container.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+function showQuickReplies() {
+  const container = document.getElementById('quick-replies');
+  container.innerHTML = '';
+  CONFIG.quickReplies.forEach(qr => {
+    const btn = document.createElement('button');
+    btn.className = 'quick-reply-btn';
+    btn.textContent = qr.text;
+    btn.onclick = () => {
+      container.innerHTML = '';
+      sendMessage(qr.prompt);
+    };
+    container.appendChild(btn);
+  });
+}
+
+async function sendMessage(overrideText) {
+  if (isProcessing) return;
+  
+  const input = document.getElementById('chat-input');
+  const text = overrideText || input.value.trim();
+  if (!text) return;
+  
+  input.value = '';
+  document.getElementById('quick-replies').innerHTML = '';
+  addMessage(text, 'user');
+  
+  conversationHistory.push({ role: 'user', content: text });
+  
+  isProcessing = true;
+  document.getElementById('send-btn').disabled = true;
+  showTyping();
+  
+  try {
+    const response = await callClaudeAPI(text);
+    hideTyping();
+    
+    // Check for lead capture data
+    const leadMatch = response.match(/\[LEAD_CAPTURED\](.*?)\[\/LEAD_CAPTURED\]/s);
+    let cleanResponse = response.replace(/\[LEAD_CAPTURED\].*?\[\/LEAD_CAPTURED\]/s, '').trim();
+    
+    addMessage(cleanResponse, 'bot');
+    conversationHistory.push({ role: 'assistant', content: cleanResponse });
+    
+    if (leadMatch) {
+      try {
+        const leadData = JSON.parse(leadMatch[1]);
+        await handleLeadCapture(leadData);
+      } catch(e) {
+        console.error('Lead parse error:', e);
+      }
+    }
+  } catch (error) {
+    hideTyping();
+    addMessage("Sorry, I'm having a technical issue. Please call us directly on " + CONFIG.phone, 'bot');
+    console.error('Chat error:', error);
+  }
+  
+  isProcessing = false;
+  document.getElementById('send-btn').disabled = false;
+}
+
+async function callClaudeAPI(userMessage) {
+  // Calls your Vercel serverless function — API key stays on the server
+  const response = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system: CONFIG.systemPrompt,
+      messages: conversationHistory,
+    }),
+  });
+  
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error || `API error: ${response.status}`);
+  }
+  
+  const data = await response.json();
+  return data.content[0].text;
+}
+
+async function handleLeadCapture(leadData) {
+  console.log('Lead captured:', leadData);
+  
+  // Store in Supabase if configured
+  if (CONFIG.supabaseUrl && CONFIG.supabaseKey) {
+    try {
+      await fetch(`${CONFIG.supabaseUrl}/rest/v1/leads`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': CONFIG.supabaseKey,
+          'Authorization': `Bearer ${CONFIG.supabaseKey}`,
+        },
+        body: JSON.stringify({
+          business_name: CONFIG.businessName,
+          name: leadData.name,
+          phone: leadData.phone,
+          email: leadData.email || '',
+          details: leadData.details || '',
+          source: 'chatbot',
+          conversation: JSON.stringify(conversationHistory),
+          created_at: new Date().toISOString(),
+        }),
+      });
+    } catch(e) {
+      console.error('Supabase error:', e);
+    }
+  }
+  
+  // Fire webhook if configured (Zapier, Make, etc.)
+  if (CONFIG.webhookUrl) {
+    try {
+      await fetch(CONFIG.webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          business: CONFIG.businessName,
+          lead: leadData,
+          timestamp: new Date().toISOString(),
+          conversationLength: conversationHistory.length,
+        }),
+      });
+    } catch(e) {
+      console.error('Webhook error:', e);
+    }
+  }
+}
+
+// Initialise on load
+init();
+</script>
+</body>
+</html>

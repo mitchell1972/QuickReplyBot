@@ -13,7 +13,7 @@
   'use strict';
   
   // Configuration — set this to your deployed widget URL
-  var WIDGET_URL = 'https://YOUR-DOMAIN.vercel.app/widget.html';
+  var WIDGET_URL = 'https://quickreplybot-pink.vercel.app/widget-production.html';
   
   // Create launcher button
   var launcher = document.createElement('div');

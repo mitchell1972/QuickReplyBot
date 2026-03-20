@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuickReplyBot Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy: #0C1F3F;
+  --navy-light: #1A2F52;
+  --teal: #0D9488;
+  --teal-dark: #0B7C72;
+  --teal-light: #E6F7F5;
+  --cream: #F8F6F1;
+  --white: #FFFFFF;
+  --text: #1a1a1a;
+  --text-muted: #6b7280;
+  --border: #e5e7eb;
+  --danger: #ef4444;
+  --danger-light: #fef2f2;
+  --success: #10b981;
+  --success-light: #ecfdf5;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+  --shadow: 0 4px 12px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+body {
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--cream);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* ---- Auth Screen ---- */
+.auth-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.auth-card {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 48px 40px;
+  width: 100%;
+  max-width: 400px;
+  text-align: center;
+}
+
+.auth-card h1 {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 8px;
+}
+
+.auth-card p {
+  color: var(--text-muted);
+  margin-bottom: 28px;
+  font-size: 14px;
+}
+
+.auth-card .logo {
+  font-size: 40px;
+  margin-bottom: 20px;
+}
+
+.auth-error {
+  background: var(--danger-light);
+  color: var(--danger);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  margin-bottom: 16px;
+  display: none;
+}
+
+/* ---- Form Elements ---- */
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+input[type="url"],
+input[type="password"],
+input[type="color"],
+select,
+textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  background: var(--white);
+  color: var(--text);
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(13,148,136,0.1);
+}
+
+textarea { resize: vertical; min-height: 100px; }
+
+input[type="color"] {
+  padding: 4px;
+  height: 42px;
+  cursor: pointer;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 6px;
+}
+
+.form-group { margin-bottom: 20px; }
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.form-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* ---- Buttons ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+  text-decoration: none;
+}
+
+.btn:active { transform: scale(0.97); }
+
+.btn-primary {
+  background: var(--teal);
+  color: var(--white);
+}
+.btn-primary:hover { background: var(--teal-dark); }
+
+.btn-secondary {
+  background: var(--navy);
+  color: var(--white);
+}
+.btn-secondary:hover { background: var(--navy-light); }
+
+.btn-outline {
+  background: transparent;
+  color: var(--navy);
+  border: 1px solid var(--border);
+}
+.btn-outline:hover { background: var(--cream); }
+
+.btn-danger {
+  background: var(--danger);
+  color: var(--white);
+}
+.btn-danger:hover { background: #dc2626; }
+
+.btn-sm {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.btn-block {
+  width: 100%;
+  justify-content: center;
+}
+
+/* ---- Layout ---- */
+.app { display: none; }
+
+.topbar {
+  background: var(--navy);
+  color: var(--white);
+  padding: 0 32px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: var(--shadow);
+}
+
+.topbar h1 {
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar h1 span { font-size: 22px; }
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar .btn-logout {
+  background: rgba(255,255,255,0.1);
+  color: var(--white);
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 6px 16px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.topbar .btn-logout:hover { background: rgba(255,255,255,0.2); }
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+/* ---- Client List ---- */
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.list-header h2 {
+  font-size: 22px;
+  color: var(--navy);
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  max-width: 400px;
+}
+
+.search-box input {
+  flex: 1;
+}
+
+.client-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px;
+}
+
+.client-card {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 24px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: box-shadow 0.2s, transform 0.15s;
+  position: relative;
+}
+
+.client-card:hover {
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+
+.client-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.client-card-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.client-card-slug {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  background: var(--cream);
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-top: 4px;
+  display: inline-block;
+}
+
+.status-badge {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.status-active {
+  background: var(--success-light);
+  color: var(--success);
+}
+
+.status-inactive {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+
+.client-card-meta {
+  display: flex;
+  gap: 20px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.client-card-meta strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 60px 24px;
+  color: var(--text-muted);
+}
+
+.empty-state p { font-size: 15px; margin-top: 8px; }
+.empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+
+/* ---- Client Form ---- */
+.form-panel {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+  padding: 32px;
+  margin-bottom: 24px;
+}
+
+.form-panel h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 20px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.back-link:hover { color: var(--teal); }
+
+/* ---- Quick Replies Editor ---- */
+.qr-list { display: flex; flex-direction: column; gap: 12px; }
+
+.qr-item {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 12px;
+  background: var(--cream);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.qr-item input { background: var(--white); }
+
+.btn-remove-qr {
+  background: none;
+  border: none;
+  color: var(--danger);
+  cursor: pointer;
+  font-size: 18px;
+  padding: 8px;
+  line-height: 1;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+.btn-remove-qr:hover { background: var(--danger-light); }
+
+/* ---- Toggle Switch ---- */
+.toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toggle {
+  position: relative;
+  width: 48px;
+  height: 26px;
+  cursor: pointer;
+}
+
+.toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 26px;
+  transition: background 0.2s;
+}
+
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  left: 3px;
+  bottom: 3px;
+  background: var(--white);
+  border-radius: 50%;
+  transition: transform 0.2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+.toggle input:checked + .toggle-slider { background: var(--teal); }
+.toggle input:checked + .toggle-slider::before { transform: translateX(22px); }
+
+.toggle-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---- Leads Table ---- */
+.leads-section { margin-top: 32px; }
+
+.leads-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.leads-header h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.leads-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th {
+  background: var(--cream);
+  color: var(--navy);
+  font-weight: 600;
+  text-align: left;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(13,148,136,0.03); }
+
+/* ---- Toast ---- */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: var(--navy);
+  color: var(--white);
+  padding: 14px 24px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(100px);
+  opacity: 0;
+  transition: transform 0.3s, opacity 0.3s;
+  z-index: 1000;
+}
+
+.toast.visible {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.toast.error { background: var(--danger); }
+.toast.success { background: var(--success); }
+
+/* ---- Loading Spinner ---- */
+.spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: var(--white);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+.spinner-dark {
+  border-color: rgba(0,0,0,0.1);
+  border-top-color: var(--teal);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Responsive ---- */
+@media (max-width: 768px) {
+  .topbar { padding: 0 16px; }
+  .container { padding: 20px 16px; }
+  .form-row { grid-template-columns: 1fr; }
+  .qr-item { grid-template-columns: 1fr; }
+  .client-grid { grid-template-columns: 1fr; }
+  .list-header { flex-direction: column; align-items: stretch; }
+  .search-box { max-width: 100%; }
+  .form-panel { padding: 20px; }
+}
+
+@media (max-width: 480px) {
+  .form-actions { flex-direction: column; }
+  .form-actions .btn { width: 100%; justify-content: center; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- AUTH SCREEN -->
+<!-- ============================================================ -->
+<div class="auth-screen" id="auth-screen">
+  <div class="auth-card">
+    <div class="logo">&#x1F916;</div>
+    <h1>QuickReplyBot Admin</h1>
+    <p>Enter your admin password to continue</p>
+    <div class="auth-error" id="auth-error">Invalid password. Please try again.</div>
+    <div class="form-group">
+      <input type="password" id="auth-password" placeholder="Admin password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <button class="btn btn-primary btn-block" onclick="login()">Sign In</button>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- MAIN APP -->
+<!-- ============================================================ -->
+<div class="app" id="app">
+  <div class="topbar">
+    <h1><span>&#x1F916;</span> QuickReplyBot Admin</h1>
+    <div class="topbar-actions">
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- CLIENT LIST VIEW -->
+    <div id="view-list">
+      <div class="list-header">
+        <h2>Clients</h2>
+        <div class="search-box">
+          <input type="text" id="search-input" placeholder="Search clients..." oninput="filterClients()">
+        </div>
+        <button class="btn btn-primary" onclick="showAddForm()">+ Add New Client</button>
+      </div>
+      <div class="client-grid" id="client-grid">
+        <div class="empty-state">
+          <div class="icon">&#x1F4E6;</div>
+          <h3>Loading clients...</h3>
+          <p>Please wait</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLIENT FORM VIEW -->
+    <div id="view-form" style="display:none">
+      <a class="back-link" onclick="showList()">&#x2190; Back to clients</a>
+      <h2 id="form-title" style="font-size:22px;color:var(--navy);margin-bottom:24px;">Add New Client</h2>
+
+      <!-- Business Info -->
+      <div class="form-panel">
+        <h3>Business Information</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-business-name">Business Name *</label>
+            <input type="text" id="f-business-name" placeholder="e.g. Bright Smile Dental" oninput="autoSlug()">
+          </div>
+          <div class="form-group">
+            <label for="f-slug">Slug *</label>
+            <input type="text" id="f-slug" placeholder="e.g. bright-smile-dental">
+            <div class="form-hint">URL-friendly identifier. Auto-generated from business name.</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-business-type">Business Type</label>
+            <input type="text" id="f-business-type" placeholder="e.g. dental practice, restaurant, gym">
+          </div>
+          <div class="form-group">
+            <label for="f-location">Location</label>
+            <input type="text" id="f-location" placeholder="e.g. London, UK">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-phone">Phone</label>
+            <input type="tel" id="f-phone" placeholder="e.g. 020 1234 5678">
+          </div>
+          <div class="form-group">
+            <label for="f-email">Email</label>
+            <input type="email" id="f-email" placeholder="e.g. hello@business.com">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:8px;">
+          <div class="toggle-wrap">
+            <label class="toggle">
+              <input type="checkbox" id="f-is-active" checked>
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="toggle-label">Active</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Theme Settings -->
+      <div class="form-panel">
+        <h3>Theme &amp; Appearance</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-primary-color">Primary Colour</label>
+            <input type="color" id="f-primary-color" value="#0D9488">
+          </div>
+          <div class="form-group">
+            <label for="f-bot-name">Bot Name</label>
+            <input type="text" id="f-bot-name" placeholder="QuickReply" value="QuickReply">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-bot-avatar">Bot Avatar (emoji or text)</label>
+            <input type="text" id="f-bot-avatar" placeholder="&#x1F4AC;" value="&#x1F4AC;">
+            <div class="form-hint">Paste any emoji or short text (1-2 characters).</div>
+          </div>
+          <div class="form-group">
+            <label for="f-header-subtitle">Header Subtitle</label>
+            <input type="text" id="f-header-subtitle" placeholder="Usually replies in seconds" value="Usually replies in seconds">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="f-welcome-message">Welcome Message</label>
+          <input type="text" id="f-welcome-message" placeholder="Hi! I'm QuickReply. How can I help you today?">
+        </div>
+        <div class="form-group">
+          <label for="f-input-placeholder">Input Placeholder</label>
+          <input type="text" id="f-input-placeholder" placeholder="Type your message..." value="Type your message...">
+        </div>
+      </div>
+
+      <!-- Quick Replies -->
+      <div class="form-panel">
+        <h3>Quick Replies</h3>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">
+          Buttons shown to the user when they first open the chat. Each has display text and a prompt sent to the AI.
+        </p>
+        <div class="qr-list" id="qr-list"></div>
+        <button class="btn btn-outline btn-sm" style="margin-top:12px" onclick="addQuickReply()">+ Add Quick Reply</button>
+      </div>
+
+      <!-- System Prompt -->
+      <div class="form-panel">
+        <h3>System Prompt *</h3>
+        <div class="form-group">
+          <textarea id="f-system-prompt" rows="14" placeholder="You are a friendly, professional customer assistant for [BUSINESS NAME], a [BUSINESS TYPE] based in [LOCATION].
+
+YOUR ROLE:
+- Answer questions about the business's services, pricing, and approach
+- Capture lead information (name, email, phone, what they need)
+- Be warm, helpful, and conversational
+
+RULES:
+- Only answer questions related to [BUSINESS NAME]
+- If asked about competitors, politely redirect
+- Keep responses to 2-3 sentences unless more detail is requested
+
+SERVICES:
+[List your client's services here]
+
+When you detect the user has provided their name and phone or email, format a JSON block at the end:
+[LEAD_CAPTURED]{&quot;name&quot;:&quot;...&quot;,&quot;phone&quot;:&quot;...&quot;,&quot;email&quot;:&quot;...&quot;,&quot;details&quot;:&quot;...&quot;}[/LEAD_CAPTURED]"></textarea>
+        </div>
+      </div>
+
+      <!-- Optional Integrations -->
+      <div class="form-panel">
+        <h3>Optional Integrations</h3>
+        <div class="form-group">
+          <label for="f-webhook-url">Webhook URL (Zapier, Make, etc.)</label>
+          <input type="url" id="f-webhook-url" placeholder="https://hooks.zapier.com/...">
+          <div class="form-hint">Will receive a POST request whenever a lead is captured.</div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-supabase-url">Supabase URL (client's own)</label>
+            <input type="url" id="f-supabase-url" placeholder="https://xxx.supabase.co">
+          </div>
+          <div class="form-group">
+            <label for="f-supabase-key">Supabase Anon Key (client's own)</label>
+            <input type="text" id="f-supabase-key" placeholder="eyJ...">
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button class="btn btn-primary" id="btn-save" onclick="saveClient()">Save Client</button>
+        <button class="btn btn-outline" id="btn-preview" onclick="previewWidget()" style="display:none">Preview Widget</button>
+        <button class="btn btn-outline" id="btn-embed" onclick="copyEmbedCode()" style="display:none">Copy Embed Code</button>
+        <div style="flex:1"></div>
+        <button class="btn btn-danger btn-sm" id="btn-delete" onclick="deleteClient()" style="display:none">Deactivate</button>
+      </div>
+
+      <!-- Leads Section (shown when editing) -->
+      <div class="leads-section" id="leads-section" style="display:none">
+        <div class="form-panel">
+          <div class="leads-header">
+            <h3 style="margin-bottom:0;padding-bottom:0;border:none;">Captured Leads</h3>
+            <button class="btn btn-outline btn-sm" onclick="exportLeadsCSV()">Export CSV</button>
+          </div>
+          <div id="leads-content">
+            <p style="color:var(--text-muted);font-size:14px;">Loading leads...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let allClients = [];
+let editingClient = null; // null = adding, object = editing
+let currentLeads = [];
+const API_BASE = '/api/admin';
+
+// ============================================================
+// AUTH
+// ============================================================
+function getPassword() {
+  return sessionStorage.getItem('qrb_admin_pw') || '';
+}
+
+function login() {
+  const pw = document.getElementById('auth-password').value.trim();
+  if (!pw) return;
+
+  // Validate by making a test request
+  document.getElementById('auth-error').style.display = 'none';
+
+  fetch(`${API_BASE}/clients`, {
+    headers: { 'x-admin-password': pw },
+  })
+    .then(r => {
+      if (r.ok) {
+        sessionStorage.setItem('qrb_admin_pw', pw);
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        return r.json();
+      } else {
+        throw new Error('Invalid');
+      }
+    })
+    .then(clients => {
+      allClients = clients;
+      renderClientList();
+    })
+    .catch(() => {
+      document.getElementById('auth-error').style.display = 'block';
+    });
+}
+
+function logout() {
+  sessionStorage.removeItem('qrb_admin_pw');
+  location.reload();
+}
+
+// Auto-login if session exists
+function tryAutoLogin() {
+  const pw = getPassword();
+  if (!pw) return;
+
+  fetch(`${API_BASE}/clients`, {
+    headers: { 'x-admin-password': pw },
+  })
+    .then(r => {
+      if (r.ok) {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        return r.json();
+      } else {
+        sessionStorage.removeItem('qrb_admin_pw');
+        throw new Error('Expired');
+      }
+    })
+    .then(clients => {
+      allClients = clients;
+      renderClientList();
+    })
+    .catch(() => {});
+}
+
+// ============================================================
+// CLIENT LIST
+// ============================================================
+function fetchClients() {
+  fetch(`${API_BASE}/clients`, {
+    headers: { 'x-admin-password': getPassword() },
+  })
+    .then(r => r.json())
+    .then(clients => {
+      allClients = clients;
+      renderClientList();
+    })
+    .catch(() => toast('Failed to load clients', 'error'));
+}
+
+function renderClientList() {
+  const grid = document.getElementById('client-grid');
+  const query = (document.getElementById('search-input').value || '').toLowerCase();
+  const filtered = allClients.filter(c =>
+    c.business_name.toLowerCase().includes(query) ||
+    c.slug.toLowerCase().includes(query)
+  );
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="empty-state" style="grid-column:1/-1">
+        <div class="icon">&#x1F4ED;</div>
+        <h3>${allClients.length === 0 ? 'No clients yet' : 'No matches'}</h3>
+        <p>${allClients.length === 0 ? 'Click "Add New Client" to get started.' : 'Try a different search term.'}</p>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(c => `
+    <div class="client-card" onclick="editClient('${c.id}')">
+      <div class="client-card-header">
+        <div>
+          <div class="client-card-name">${esc(c.business_name)}</div>
+          <div class="client-card-slug">${esc(c.slug)}</div>
+        </div>
+        <span class="status-badge ${c.is_active ? 'status-active' : 'status-inactive'}">
+          ${c.is_active ? 'Active' : 'Inactive'}
+        </span>
+      </div>
+      <div class="client-card-meta">
+        <div><strong>${c.lead_count || 0}</strong> leads</div>
+        <div>Created ${formatDate(c.created_at)}</div>
+        ${c.location ? `<div>${esc(c.location)}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterClients() {
+  renderClientList();
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showList() {
+  document.getElementById('view-list').style.display = '';
+  document.getElementById('view-form').style.display = 'none';
+  editingClient = null;
+  fetchClients();
+}
+
+function showAddForm() {
+  editingClient = null;
+  document.getElementById('view-list').style.display = 'none';
+  document.getElementById('view-form').style.display = '';
+  document.getElementById('form-title').textContent = 'Add New Client';
+  document.getElementById('btn-preview').style.display = 'none';
+  document.getElementById('btn-embed').style.display = 'none';
+  document.getElementById('btn-delete').style.display = 'none';
+  document.getElementById('leads-section').style.display = 'none';
+  clearForm();
+}
+
+function editClient(id) {
+  const client = allClients.find(c => c.id === id);
+  if (!client) return;
+
+  editingClient = client;
+  document.getElementById('view-list').style.display = 'none';
+  document.getElementById('view-form').style.display = '';
+  document.getElementById('form-title').textContent = 'Edit: ' + client.business_name;
+  document.getElementById('btn-preview').style.display = '';
+  document.getElementById('btn-embed').style.display = '';
+  document.getElementById('btn-delete').style.display = '';
+  document.getElementById('leads-section').style.display = '';
+
+  populateForm(client);
+  loadLeads(client.id);
+}
+
+// ============================================================
+// FORM
+// ============================================================
+function clearForm() {
+  document.getElementById('f-business-name').value = '';
+  document.getElementById('f-slug').value = '';
+  document.getElementById('f-business-type').value = '';
+  document.getElementById('f-location').value = '';
+  document.getElementById('f-phone').value = '';
+  document.getElementById('f-email').value = '';
+  document.getElementById('f-is-active').checked = true;
+  document.getElementById('f-primary-color').value = '#0D9488';
+  document.getElementById('f-bot-name').value = 'QuickReply';
+  document.getElementById('f-bot-avatar').value = '\uD83D\uDCAC';
+  document.getElementById('f-header-subtitle').value = 'Usually replies in seconds';
+  document.getElementById('f-welcome-message').value = '';
+  document.getElementById('f-input-placeholder').value = 'Type your message...';
+  document.getElementById('f-system-prompt').value = '';
+  document.getElementById('f-webhook-url').value = '';
+  document.getElementById('f-supabase-url').value = '';
+  document.getElementById('f-supabase-key').value = '';
+  document.getElementById('qr-list').innerHTML = '';
+  // Add two empty quick replies by default
+  addQuickReply();
+  addQuickReply();
+}
+
+function populateForm(c) {
+  document.getElementById('f-business-name').value = c.business_name || '';
+  document.getElementById('f-slug').value = c.slug || '';
+  document.getElementById('f-business-type').value = c.business_type || '';
+  document.getElementById('f-location').value = c.location || '';
+  document.getElementById('f-phone').value = c.phone || '';
+  document.getElementById('f-email').value = c.email || '';
+  document.getElementById('f-is-active').checked = c.is_active !== false;
+  document.getElementById('f-primary-color').value = c.theme_primary_color || '#0D9488';
+  document.getElementById('f-bot-name').value = c.theme_bot_name || 'QuickReply';
+  document.getElementById('f-bot-avatar').value = c.theme_bot_avatar || '\uD83D\uDCAC';
+  document.getElementById('f-header-subtitle').value = c.theme_header_subtitle || 'Usually replies in seconds';
+  document.getElementById('f-welcome-message').value = c.theme_welcome_message || '';
+  document.getElementById('f-input-placeholder').value = c.theme_input_placeholder || 'Type your message...';
+  document.getElementById('f-system-prompt').value = c.system_prompt || '';
+  document.getElementById('f-webhook-url').value = c.webhook_url || '';
+  document.getElementById('f-supabase-url').value = c.supabase_url || '';
+  document.getElementById('f-supabase-key').value = c.supabase_key || '';
+
+  // Quick replies
+  const qrList = document.getElementById('qr-list');
+  qrList.innerHTML = '';
+  const replies = c.quick_replies || [];
+  if (replies.length === 0) {
+    addQuickReply();
+    addQuickReply();
+  } else {
+    replies.forEach(qr => addQuickReply(qr.text, qr.prompt));
+  }
+}
+
+function autoSlug() {
+  if (editingClient) return; // Don't auto-slug when editing
+  const name = document.getElementById('f-business-name').value;
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  document.getElementById('f-slug').value = slug;
+}
+
+// ============================================================
+// QUICK REPLIES EDITOR
+// ============================================================
+function addQuickReply(text, prompt) {
+  const list = document.getElementById('qr-list');
+  const item = document.createElement('div');
+  item.className = 'qr-item';
+  item.innerHTML = `
+    <input type="text" class="qr-text" placeholder="Button text" value="${esc(text || '')}">
+    <input type="text" class="qr-prompt" placeholder="Prompt sent to AI" value="${esc(prompt || '')}">
+    <button class="btn-remove-qr" onclick="this.parentElement.remove()" title="Remove">&times;</button>
+  `;
+  list.appendChild(item);
+}
+
+function getQuickReplies() {
+  const items = document.querySelectorAll('#qr-list .qr-item');
+  const replies = [];
+  items.forEach(item => {
+    const text = item.querySelector('.qr-text').value.trim();
+    const prompt = item.querySelector('.qr-prompt').value.trim();
+    if (text && prompt) {
+      replies.push({ text, prompt });
+    }
+  });
+  return replies;
+}
+
+// ============================================================
+// SAVE CLIENT
+// ============================================================
+async function saveClient() {
+  const businessName = document.getElementById('f-business-name').value.trim();
+  const slug = document.getElementById('f-slug').value.trim();
+  const systemPrompt = document.getElementById('f-system-prompt').value.trim();
+
+  if (!businessName) { toast('Business name is required', 'error'); return; }
+  if (!slug) { toast('Slug is required', 'error'); return; }
+  if (!systemPrompt) { toast('System prompt is required', 'error'); return; }
+
+  const payload = {
+    business_name: businessName,
+    slug: slug,
+    business_type: document.getElementById('f-business-type').value.trim() || null,
+    location: document.getElementById('f-location').value.trim() || null,
+    phone: document.getElementById('f-phone').value.trim() || null,
+    email: document.getElementById('f-email').value.trim() || null,
+    is_active: document.getElementById('f-is-active').checked,
+    theme_primary_color: document.getElementById('f-primary-color').value,
+    theme_bot_name: document.getElementById('f-bot-name').value.trim() || 'QuickReply',
+    theme_bot_avatar: document.getElementById('f-bot-avatar').value.trim() || '\uD83D\uDCAC',
+    theme_header_subtitle: document.getElementById('f-header-subtitle').value.trim() || 'Usually replies in seconds',
+    theme_welcome_message: document.getElementById('f-welcome-message').value.trim() || null,
+    theme_input_placeholder: document.getElementById('f-input-placeholder').value.trim() || 'Type your message...',
+    quick_replies: getQuickReplies(),
+    system_prompt: systemPrompt,
+    webhook_url: document.getElementById('f-webhook-url').value.trim() || null,
+    supabase_url: document.getElementById('f-supabase-url').value.trim() || null,
+    supabase_key: document.getElementById('f-supabase-key').value.trim() || null,
+  };
+
+  if (editingClient) {
+    payload.id = editingClient.id;
+  }
+
+  const btn = document.getElementById('btn-save');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Saving...';
+
+  try {
+    const res = await fetch(`${API_BASE}/clients`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-password': getPassword(),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Save failed');
+    }
+
+    const saved = await res.json();
+    toast('Client saved successfully!', 'success');
+
+    // If was adding, switch to edit mode
+    if (!editingClient) {
+      editingClient = saved;
+      document.getElementById('form-title').textContent = 'Edit: ' + saved.business_name;
+      document.getElementById('btn-preview').style.display = '';
+      document.getElementById('btn-embed').style.display = '';
+      document.getElementById('btn-delete').style.display = '';
+      document.getElementById('leads-section').style.display = '';
+      loadLeads(saved.id);
+    } else {
+      editingClient = { ...editingClient, ...saved };
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Client';
+  }
+}
+
+// ============================================================
+// DELETE CLIENT (soft)
+// ============================================================
+async function deleteClient() {
+  if (!editingClient) return;
+  if (!confirm(`Deactivate "${editingClient.business_name}"? The widget will stop working for this client.`)) return;
+
+  try {
+    const res = await fetch(`${API_BASE}/clients?id=${editingClient.id}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-password': getPassword() },
+    });
+
+    if (!res.ok) throw new Error('Delete failed');
+
+    toast('Client deactivated', 'success');
+    showList();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+// ============================================================
+// PREVIEW & EMBED
+// ============================================================
+function previewWidget() {
+  if (!editingClient) return;
+  window.open(`/widget.html?slug=${editingClient.slug}`, '_blank');
+}
+
+function copyEmbedCode() {
+  if (!editingClient) return;
+  const code = `<script src="https://quickreplybot-pink.vercel.app/embed-dynamic.js" data-slug="${editingClient.slug}"><\/script>`;
+
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(code).then(() => {
+      toast('Embed code copied to clipboard!', 'success');
+    });
+  } else {
+    // Fallback
+    const ta = document.createElement('textarea');
+    ta.value = code;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    toast('Embed code copied to clipboard!', 'success');
+  }
+}
+
+// ============================================================
+// LEADS
+// ============================================================
+async function loadLeads(clientId) {
+  const container = document.getElementById('leads-content');
+  container.innerHTML = '<p style="color:var(--text-muted);font-size:14px;"><span class="spinner spinner-dark"></span> Loading leads...</p>';
+
+  try {
+    const res = await fetch(`${API_BASE}/leads?client_id=${clientId}`, {
+      headers: { 'x-admin-password': getPassword() },
+    });
+
+    if (!res.ok) throw new Error('Failed to load leads');
+
+    currentLeads = await res.json();
+
+    if (currentLeads.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center;padding:32px;color:var(--text-muted);">
+          <div style="font-size:32px;margin-bottom:8px;">&#x1F4ED;</div>
+          <p>No leads captured yet</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="leads-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Phone</th>
+              <th>Email</th>
+              <th>Details</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${currentLeads.map(l => `
+              <tr>
+                <td>${esc(l.name || '-')}</td>
+                <td>${esc(l.phone || '-')}</td>
+                <td>${esc(l.email || '-')}</td>
+                <td style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(l.details || '-')}</td>
+                <td style="white-space:nowrap;">${formatDate(l.created_at)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    container.innerHTML = `<p style="color:var(--danger);font-size:14px;">Failed to load leads. ${esc(err.message)}</p>`;
+  }
+}
+
+function exportLeadsCSV() {
+  if (!currentLeads || currentLeads.length === 0) {
+    toast('No leads to export', 'error');
+    return;
+  }
+
+  const headers = ['Name', 'Phone', 'Email', 'Details', 'Date'];
+  const rows = currentLeads.map(l => [
+    csvEsc(l.name || ''),
+    csvEsc(l.phone || ''),
+    csvEsc(l.email || ''),
+    csvEsc(l.details || ''),
+    l.created_at ? new Date(l.created_at).toISOString() : '',
+  ]);
+
+  const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `leads-${editingClient ? editingClient.slug : 'export'}-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV downloaded', 'success');
+}
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function esc(str) {
+  if (!str) return '';
+  const el = document.createElement('span');
+  el.textContent = str;
+  return el.innerHTML;
+}
+
+function csvEsc(str) {
+  if (!str) return '';
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+  return str;
+}
+
+function formatDate(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast visible' + (type ? ' ' + type : '');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.className = 'toast'; }, 3500);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+tryAutoLogin();
+</script>
+</body>
+</html>
