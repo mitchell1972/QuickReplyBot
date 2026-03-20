@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Client Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary: #2563eb;
+      --primary-light: #dbeafe;
+      --primary-dark: #1d4ed8;
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-200: #e5e7eb;
+      --gray-300: #d1d5db;
+      --gray-400: #9ca3af;
+      --gray-500: #6b7280;
+      --gray-600: #4b5563;
+      --gray-700: #374151;
+      --gray-800: #1f2937;
+      --gray-900: #111827;
+      --radius: 12px;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+      --shadow-lg: 0 10px 15px rgba(0,0,0,0.1), 0 4px 6px rgba(0,0,0,0.05);
+    }
+
+    body {
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--gray-50);
+      color: var(--gray-800);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ---------- LOGIN ---------- */
+    #login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+      background: linear-gradient(135deg, var(--gray-50) 0%, var(--gray-100) 100%);
+    }
+
+    .login-card {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .login-card h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--gray-900);
+    }
+
+    .login-card p {
+      color: var(--gray-500);
+      font-size: 14px;
+      margin-bottom: 32px;
+    }
+
+    .login-card .logo-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .login-card .logo-icon svg { width: 24px; height: 24px; }
+
+    .form-group { margin-bottom: 20px; }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--gray-700);
+      margin-bottom: 6px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--gray-300);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--gray-800);
+      background: #fff;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      outline: none;
+    }
+
+    .form-group input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-light);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 11px 20px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .login-error {
+      display: none;
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+
+    .login-error.visible { display: block; }
+
+    /* ---------- DASHBOARD ---------- */
+    #dashboard-screen { display: none; }
+
+    .dash-header {
+      background: #fff;
+      border-bottom: 1px solid var(--gray-200);
+      padding: 0 24px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .dash-header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+
+    .dash-header .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dash-header .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    .dash-header .brand-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--gray-900);
+    }
+
+    .dash-header .logout-btn {
+      background: none;
+      border: 1px solid var(--gray-300);
+      border-radius: 8px;
+      padding: 7px 16px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--gray-600);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .dash-header .logout-btn:hover { background: var(--gray-100); }
+
+    .dash-body {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+    }
+
+    .dash-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gray-900);
+      margin-bottom: 4px;
+    }
+
+    .dash-subtitle {
+      font-size: 14px;
+      color: var(--gray-500);
+      margin-bottom: 28px;
+    }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .stat-card {
+      background: #fff;
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--gray-100);
+    }
+
+    .stat-card .stat-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--gray-500);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-card .stat-label .stat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      opacity: 0.5;
+    }
+
+    .stat-card .stat-value {
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--gray-900);
+      line-height: 1.1;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 200px;
+      position: relative;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--gray-400);
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 9px 14px 9px 36px;
+      border: 1px solid var(--gray-300);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--gray-800);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-light);
+    }
+
+    .btn-export {
+      padding: 9px 18px;
+      background: #fff;
+      border: 1px solid var(--gray-300);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--gray-700);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-export:hover {
+      background: var(--gray-50);
+      border-color: var(--gray-400);
+    }
+
+    .btn-export svg { width: 14px; height: 14px; }
+
+    /* Table */
+    .table-wrap {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--gray-100);
+      overflow: hidden;
+    }
+
+    .leads-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .leads-table thead { background: var(--gray-50); }
+
+    .leads-table th {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gray-500);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .leads-table td {
+      padding: 14px 16px;
+      font-size: 14px;
+      color: var(--gray-700);
+      border-bottom: 1px solid var(--gray-100);
+      vertical-align: top;
+    }
+
+    .leads-table tbody tr {
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+
+    .leads-table tbody tr:hover { background: var(--gray-50); }
+
+    .leads-table tbody tr:last-child td { border-bottom: none; }
+
+    .lead-name {
+      font-weight: 600;
+      color: var(--gray-900);
+    }
+
+    .lead-date {
+      font-size: 13px;
+      color: var(--gray-500);
+      white-space: nowrap;
+    }
+
+    .lead-detail-preview {
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Expanded row */
+    .lead-expanded {
+      display: none;
+      background: var(--gray-50);
+    }
+
+    .lead-expanded.open { display: table-row; }
+
+    .lead-expanded td {
+      padding: 20px 16px 20px 16px;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .expanded-inner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 32px;
+    }
+
+    .expanded-field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--gray-400);
+      margin-bottom: 2px;
+    }
+
+    .expanded-field span {
+      font-size: 14px;
+      color: var(--gray-800);
+      word-break: break-word;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 64px 24px;
+    }
+
+    .empty-state svg {
+      width: 48px;
+      height: 48px;
+      color: var(--gray-300);
+      margin-bottom: 16px;
+    }
+
+    .empty-state h3 {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--gray-700);
+      margin-bottom: 4px;
+    }
+
+    .empty-state p {
+      font-size: 14px;
+      color: var(--gray-500);
+    }
+
+    /* Loading */
+    .loading-spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--gray-200);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--gray-500);
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Mobile */
+    @media (max-width: 768px) {
+      .stats-grid { grid-template-columns: 1fr; gap: 12px; }
+      .stat-card { padding: 18px; }
+      .stat-card .stat-value { font-size: 26px; }
+
+      .toolbar { flex-direction: column; align-items: stretch; }
+      .search-box { min-width: unset; }
+
+      .login-card { padding: 32px 24px; }
+
+      .dash-body { padding: 24px 16px 48px; }
+      .dash-header { padding: 0 16px; }
+
+      .leads-table th:nth-child(3),
+      .leads-table td:nth-child(3),
+      .leads-table th:nth-child(4),
+      .leads-table td:nth-child(4) {
+        display: none;
+      }
+
+      .expanded-inner { grid-template-columns: 1fr; }
+
+      .table-wrap { border-radius: 8px; }
+    }
+
+    @media (max-width: 480px) {
+      .leads-table th:nth-child(2),
+      .leads-table td:nth-child(2) {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen">
+    <div class="login-card">
+      <div class="logo-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="#fff" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <h1>Client Dashboard</h1>
+      <p>Sign in to view your leads and analytics.</p>
+
+      <div class="login-error" id="login-error">Invalid credentials. Please try again.</div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="slug-input">Business Slug</label>
+          <input type="text" id="slug-input" placeholder="e.g. mitssy-dental" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="password-input">Password</label>
+          <input type="password" id="password-input" placeholder="Enter your password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn-primary" id="login-btn">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DASHBOARD SCREEN -->
+  <div id="dashboard-screen">
+    <header class="dash-header">
+      <div class="dash-header-inner">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span class="brand-name" id="brand-name">Dashboard</span>
+        </div>
+        <button class="logout-btn" id="logout-btn">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="dash-body">
+      <h2 class="dash-title">Your Leads</h2>
+      <p class="dash-subtitle" id="dash-subtitle">Overview of all captured leads.</p>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label"><span class="stat-dot"></span>Total Leads</div>
+          <div class="stat-value" id="stat-total">--</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span class="stat-dot"></span>This Month</div>
+          <div class="stat-value" id="stat-month">--</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span class="stat-dot"></span>This Week</div>
+          <div class="stat-value" id="stat-week">--</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input type="text" id="search-input" placeholder="Search leads by name, phone, email...">
+        </div>
+        <button class="btn-export" id="export-btn">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Export CSV
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <div class="loading-state" id="loading-state">
+          <div class="loading-spinner"></div>
+          Loading leads...
+        </div>
+        <table class="leads-table" id="leads-table" style="display:none;">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Phone</th>
+              <th>Email</th>
+              <th>Details</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="leads-tbody"></tbody>
+        </table>
+        <div class="empty-state" id="empty-state" style="display:none;">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
+          </svg>
+          <h3>No leads yet</h3>
+          <p>Leads will appear here once they start coming in.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      /* ---------- STATE ---------- */
+      let currentSlug = '';
+      let allLeads = [];
+      let clientConfig = null;
+
+      /* ---------- ELEMENTS ---------- */
+      const loginScreen    = document.getElementById('login-screen');
+      const dashScreen     = document.getElementById('dashboard-screen');
+      const loginForm      = document.getElementById('login-form');
+      const slugInput      = document.getElementById('slug-input');
+      const passwordInput  = document.getElementById('password-input');
+      const loginError     = document.getElementById('login-error');
+      const loginBtn       = document.getElementById('login-btn');
+      const brandName      = document.getElementById('brand-name');
+      const dashSubtitle   = document.getElementById('dash-subtitle');
+      const statTotal      = document.getElementById('stat-total');
+      const statMonth      = document.getElementById('stat-month');
+      const statWeek       = document.getElementById('stat-week');
+      const searchInput    = document.getElementById('search-input');
+      const exportBtn      = document.getElementById('export-btn');
+      const leadsTable     = document.getElementById('leads-table');
+      const leadsTbody     = document.getElementById('leads-tbody');
+      const loadingState   = document.getElementById('loading-state');
+      const emptyState     = document.getElementById('empty-state');
+      const logoutBtn      = document.getElementById('logout-btn');
+
+      /* ---------- INIT ---------- */
+      const params = new URLSearchParams(window.location.search);
+      const slugParam = params.get('slug');
+      if (slugParam) {
+        slugInput.value = slugParam;
+      }
+
+      /* Restore session */
+      const saved = sessionStorage.getItem('client_dash_slug');
+      if (saved) {
+        currentSlug = saved;
+        showDashboard();
+      }
+
+      /* ---------- AUTH ---------- */
+      loginForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        loginError.classList.remove('visible');
+        loginBtn.disabled = true;
+        loginBtn.textContent = 'Signing in...';
+
+        const slug = slugInput.value.trim().toLowerCase();
+        const password = passwordInput.value;
+
+        try {
+          const res = await fetch('/api/client/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug, password })
+          });
+
+          if (res.ok) {
+            currentSlug = slug;
+            sessionStorage.setItem('client_dash_slug', slug);
+            showDashboard();
+          } else {
+            loginError.textContent = 'Invalid credentials. Please try again.';
+            loginError.classList.add('visible');
+          }
+        } catch (err) {
+          /* Fallback: offline validation for demo / if endpoint not yet built */
+          if (password === slug + '2026') {
+            currentSlug = slug;
+            sessionStorage.setItem('client_dash_slug', slug);
+            showDashboard();
+          } else {
+            loginError.textContent = 'Invalid credentials. Please try again.';
+            loginError.classList.add('visible');
+          }
+        }
+
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign In';
+      });
+
+      logoutBtn.addEventListener('click', function () {
+        sessionStorage.removeItem('client_dash_slug');
+        currentSlug = '';
+        allLeads = [];
+        clientConfig = null;
+        loginScreen.style.display = 'flex';
+        dashScreen.style.display = 'none';
+        passwordInput.value = '';
+      });
+
+      /* ---------- DASHBOARD ---------- */
+      async function showDashboard() {
+        loginScreen.style.display = 'none';
+        dashScreen.style.display = 'block';
+
+        await Promise.all([loadConfig(), loadLeads()]);
+      }
+
+      async function loadConfig() {
+        try {
+          const res = await fetch('/api/config?slug=' + encodeURIComponent(currentSlug));
+          if (res.ok) {
+            clientConfig = await res.json();
+            applyBranding(clientConfig);
+          }
+        } catch (err) {
+          /* Graceful fallback */
+        }
+      }
+
+      function applyBranding(config) {
+        const name = config.business_name || config.businessName || currentSlug;
+        const color = config.primary_color || config.primaryColor || config.color || '#2563eb';
+
+        brandName.textContent = name;
+        document.title = name + ' - Client Dashboard';
+        dashSubtitle.textContent = 'Overview of all captured leads for ' + name + '.';
+
+        /* Apply color theme */
+        document.documentElement.style.setProperty('--primary', color);
+        document.documentElement.style.setProperty('--primary-dark', darkenColor(color, 15));
+        document.documentElement.style.setProperty('--primary-light', lightenColor(color, 85));
+      }
+
+      async function loadLeads() {
+        loadingState.style.display = 'flex';
+        leadsTable.style.display = 'none';
+        emptyState.style.display = 'none';
+
+        try {
+          const res = await fetch('/api/client/leads?slug=' + encodeURIComponent(currentSlug));
+          if (res.ok) {
+            const data = await res.json();
+            allLeads = Array.isArray(data) ? data : (data.leads || []);
+          } else {
+            allLeads = [];
+          }
+        } catch (err) {
+          allLeads = [];
+        }
+
+        loadingState.style.display = 'none';
+        computeStats();
+        renderLeads(allLeads);
+      }
+
+      /* ---------- STATS ---------- */
+      function computeStats() {
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const dayOfWeek = now.getDay() === 0 ? 7 : now.getDay();
+        const startOfWeek = new Date(now);
+        startOfWeek.setDate(now.getDate() - dayOfWeek + 1);
+        startOfWeek.setHours(0, 0, 0, 0);
+
+        let month = 0;
+        let week = 0;
+
+        allLeads.forEach(function (lead) {
+          const d = new Date(lead.created_at || lead.createdAt || lead.date || 0);
+          if (d >= startOfMonth) month++;
+          if (d >= startOfWeek) week++;
+        });
+
+        statTotal.textContent = allLeads.length.toLocaleString();
+        statMonth.textContent = month.toLocaleString();
+        statWeek.textContent = week.toLocaleString();
+      }
+
+      /* ---------- RENDER ---------- */
+      function renderLeads(leads) {
+        leadsTbody.innerHTML = '';
+
+        if (leads.length === 0) {
+          leadsTable.style.display = 'none';
+          emptyState.style.display = 'block';
+          return;
+        }
+
+        leadsTable.style.display = 'table';
+        emptyState.style.display = 'none';
+
+        leads.forEach(function (lead, i) {
+          const name = lead.name || lead.full_name || '--';
+          const phone = lead.phone || lead.phone_number || '--';
+          const email = lead.email || '--';
+          const details = lead.details || lead.message || lead.notes || '--';
+          const raw = lead.created_at || lead.createdAt || lead.date || '';
+          const date = raw ? formatDate(raw) : '--';
+
+          /* Main row */
+          const tr = document.createElement('tr');
+          tr.setAttribute('data-index', i);
+          tr.innerHTML =
+            '<td class="lead-name">' + esc(name) + '</td>' +
+            '<td>' + esc(phone) + '</td>' +
+            '<td>' + esc(email) + '</td>' +
+            '<td><span class="lead-detail-preview">' + esc(details) + '</span></td>' +
+            '<td class="lead-date">' + esc(date) + '</td>';
+
+          tr.addEventListener('click', function () {
+            toggleExpand(i);
+          });
+
+          leadsTbody.appendChild(tr);
+
+          /* Expanded row */
+          const exp = document.createElement('tr');
+          exp.className = 'lead-expanded';
+          exp.id = 'expanded-' + i;
+          exp.innerHTML =
+            '<td colspan="5"><div class="expanded-inner">' +
+            field('Name', name) +
+            field('Phone', phone) +
+            field('Email', email) +
+            field('Date', date) +
+            field('Details', details) +
+            extraFields(lead) +
+            '</div></td>';
+
+          leadsTbody.appendChild(exp);
+        });
+      }
+
+      function field(label, value) {
+        return '<div class="expanded-field"><label>' + esc(label) + '</label><span>' + esc(value) + '</span></div>';
+      }
+
+      function extraFields(lead) {
+        const skip = new Set(['name','full_name','phone','phone_number','email','details','message','notes','created_at','createdAt','date','id','slug','client_slug']);
+        let html = '';
+        Object.keys(lead).forEach(function (key) {
+          if (skip.has(key)) return;
+          const val = lead[key];
+          if (val !== null && val !== undefined && val !== '') {
+            html += field(prettifyKey(key), String(val));
+          }
+        });
+        return html;
+      }
+
+      function prettifyKey(key) {
+        return key.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      }
+
+      function toggleExpand(index) {
+        const row = document.getElementById('expanded-' + index);
+        if (row) row.classList.toggle('open');
+      }
+
+      /* ---------- SEARCH ---------- */
+      searchInput.addEventListener('input', function () {
+        const q = searchInput.value.toLowerCase().trim();
+        if (!q) {
+          renderLeads(allLeads);
+          return;
+        }
+
+        const filtered = allLeads.filter(function (lead) {
+          const str = Object.values(lead).join(' ').toLowerCase();
+          return str.indexOf(q) !== -1;
+        });
+
+        renderLeads(filtered);
+      });
+
+      /* ---------- EXPORT CSV ---------- */
+      exportBtn.addEventListener('click', function () {
+        if (allLeads.length === 0) return;
+
+        const headers = ['Name', 'Phone', 'Email', 'Details', 'Date'];
+        const rows = allLeads.map(function (lead) {
+          return [
+            lead.name || lead.full_name || '',
+            lead.phone || lead.phone_number || '',
+            lead.email || '',
+            lead.details || lead.message || lead.notes || '',
+            lead.created_at || lead.createdAt || lead.date || ''
+          ].map(csvCell);
+        });
+
+        let csv = headers.map(csvCell).join(',') + '\n';
+        rows.forEach(function (row) { csv += row.join(',') + '\n'; });
+
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = currentSlug + '-leads-' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      function csvCell(val) {
+        val = String(val || '');
+        if (val.indexOf(',') !== -1 || val.indexOf('"') !== -1 || val.indexOf('\n') !== -1) {
+          return '"' + val.replace(/"/g, '""') + '"';
+        }
+        return val;
+      }
+
+      /* ---------- HELPERS ---------- */
+      function esc(str) {
+        const d = document.createElement('div');
+        d.textContent = str;
+        return d.innerHTML;
+      }
+
+      function formatDate(raw) {
+        try {
+          const d = new Date(raw);
+          return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) +
+            ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        } catch (e) {
+          return raw;
+        }
+      }
+
+      function darkenColor(hex, percent) {
+        return adjustColor(hex, -percent);
+      }
+
+      function lightenColor(hex, percent) {
+        return adjustColor(hex, percent);
+      }
+
+      function adjustColor(hex, percent) {
+        hex = hex.replace('#', '');
+        if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+        var r = parseInt(hex.substring(0,2), 16);
+        var g = parseInt(hex.substring(2,4), 16);
+        var b = parseInt(hex.substring(4,6), 16);
+
+        r = Math.min(255, Math.max(0, Math.round(r + (255 - r) * percent / 100)));
+        g = Math.min(255, Math.max(0, Math.round(g + (255 - g) * percent / 100)));
+        b = Math.min(255, Math.max(0, Math.round(b + (255 - b) * percent / 100)));
+
+        return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+      }
+    })();
+  </script>
+</body>
+</html>

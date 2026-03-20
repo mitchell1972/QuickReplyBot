@@ -10,6 +10,7 @@
 // Environment variables required:
 //   SUPABASE_URL         — your Supabase project URL
 //   SUPABASE_SERVICE_KEY — service-role key (bypasses RLS)
+//   RESEND_API_KEY       — Resend API key for email notifications
 // ============================================================
 
 export default async function handler(req, res) {
@@ -49,7 +50,7 @@ export default async function handler(req, res) {
   try {
     // ---- Look up client by slug ----
     const clientRes = await fetch(
-      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=id,webhook_url,business_name&limit=1`,
+      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=id,webhook_url,business_name,email&limit=1`,
       {
         headers: {
           'apikey': supabaseKey,
@@ -125,6 +126,104 @@ export default async function handler(req, res) {
       } catch (webhookErr) {
         // Log but don't fail the request — the lead is already saved
         console.error('Webhook error:', webhookErr.message);
+      }
+    }
+
+    // ---- Send email notification via Resend ----
+    if (client.email && process.env.RESEND_API_KEY) {
+      try {
+        const leadName = lead.name || 'Someone';
+        const capturedAt = new Date().toLocaleString('en-US', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        });
+
+        const htmlBody = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0;padding:0;background-color:#F9FAFB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#F9FAFB;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" style="max-width:560px;background-color:#FFFFFF;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+          <!-- Header -->
+          <tr>
+            <td style="background-color:#0D9488;padding:24px 32px;">
+              <h1 style="margin:0;color:#FFFFFF;font-size:20px;font-weight:600;">New Lead Captured</h1>
+              <p style="margin:4px 0 0;color:#CCFBF1;font-size:14px;">${client.business_name || 'Your Website'}</p>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td style="padding:24px 32px;">
+              <p style="margin:0 0 20px;color:#374151;font-size:15px;line-height:1.5;">
+                A new visitor just submitted their information on your website. Here are the details:
+              </p>
+              <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:6px;overflow:hidden;">
+                ${lead.name ? `<tr>
+                  <td style="padding:12px 16px;background-color:#F9FAFB;border-bottom:1px solid #E5E7EB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Name</td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${lead.name}</td>
+                </tr>` : ''}
+                ${lead.phone ? `<tr>
+                  <td style="padding:12px 16px;background-color:#F9FAFB;border-bottom:1px solid #E5E7EB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Phone</td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${lead.phone}</td>
+                </tr>` : ''}
+                ${lead.email ? `<tr>
+                  <td style="padding:12px 16px;background-color:#F9FAFB;border-bottom:1px solid #E5E7EB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Email</td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;"><a href="mailto:${lead.email}" style="color:#0D9488;text-decoration:none;">${lead.email}</a></td>
+                </tr>` : ''}
+                ${lead.details ? `<tr>
+                  <td style="padding:12px 16px;background-color:#F9FAFB;border-bottom:1px solid #E5E7EB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Interested In</td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${lead.details}</td>
+                </tr>` : ''}
+                <tr>
+                  <td style="padding:12px 16px;background-color:#F9FAFB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Received</td>
+                  <td style="padding:12px 16px;font-size:14px;color:#111827;">${capturedAt}</td>
+                </tr>
+              </table>
+              <p style="margin:20px 0 0;color:#6B7280;font-size:13px;line-height:1.5;">
+                Follow up quickly to maximize your chances of converting this lead.
+              </p>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td style="padding:16px 32px;background-color:#F9FAFB;border-top:1px solid #E5E7EB;text-align:center;">
+              <p style="margin:0;color:#9CA3AF;font-size:12px;">Powered by <span style="color:#0D9488;font-weight:600;">QuickReply</span> from Mitoba Consulting</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+        const emailRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: 'QuickReply Leads <leads@mitobaconsulting.com>',
+            to: [client.email],
+            subject: `New lead from your website — ${leadName}`,
+            html: htmlBody,
+          }),
+        });
+
+        if (!emailRes.ok) {
+          const errText = await emailRes.text();
+          console.error('Resend email error:', emailRes.status, errText);
+        }
+      } catch (emailErr) {
+        // Log but don't fail — the lead is already saved
+        console.error('Email notification error:', emailErr.message);
       }
     }
 
