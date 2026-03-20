@@ -1,0 +1,10 @@
+{
+  "name": "mitoba-chatbot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI chatbot service — Mitoba Digital Ltd",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  }
+}
