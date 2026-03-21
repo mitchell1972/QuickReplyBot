@@ -134,7 +134,7 @@ export default async function handler(req, res) {
     }
 
     // ---- Redirect to success page ----
-    const successUrl = `https://quickreplybot-pink.vercel.app/admin?calendar=connected&slug=${encodeURIComponent(slug)}`;
+    const successUrl = `https://quickreplybot-pink.vercel.app/admin.html?calendar=connected&slug=${encodeURIComponent(slug)}`;
     return res.redirect(302, successUrl);
   } catch (error) {
     console.error('Callback error:', error.message);
