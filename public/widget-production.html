@@ -379,31 +379,22 @@ async function callClaudeAPI(userMessage) {
 
 async function handleLeadCapture(leadData) {
   console.log('Lead captured:', leadData);
-  
-  // Store in Supabase if configured
-  if (CONFIG.supabaseUrl && CONFIG.supabaseKey) {
-    try {
-      await fetch(`${CONFIG.supabaseUrl}/rest/v1/leads`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': CONFIG.supabaseKey,
-          'Authorization': `Bearer ${CONFIG.supabaseKey}`,
-        },
-        body: JSON.stringify({
-          business_name: CONFIG.businessName,
-          name: leadData.name,
-          phone: leadData.phone,
-          email: leadData.email || '',
-          details: leadData.details || '',
-          source: 'chatbot',
-          conversation: JSON.stringify(conversationHistory),
-          created_at: new Date().toISOString(),
-        }),
-      });
-    } catch(e) {
-      console.error('Supabase error:', e);
-    }
+
+  // Post to /api/lead which saves to DB + sends email notification
+  try {
+    await fetch('/api/lead', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'mitoba',
+        name: leadData.name || '',
+        phone: leadData.phone || '',
+        email: leadData.email || '',
+        details: leadData.details || '',
+      }),
+    });
+  } catch(e) {
+    console.error('Lead API error:', e);
   }
   
   // Fire webhook if configured (Zapier, Make, etc.)
