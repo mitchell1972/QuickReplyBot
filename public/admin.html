@@ -881,33 +881,32 @@ const API_BASE = '/api/admin';
 // ============================================================
 // AUTH
 // ============================================================
-function getPassword() {
-  return sessionStorage.getItem('qrb_admin_pw') || '';
+function getAuthHeaders() {
+  const token = sessionStorage.getItem('qrb_admin_token');
+  if (!token) return {};
+  return { 'Authorization': 'Bearer ' + token };
 }
 
 function login() {
   const pw = document.getElementById('auth-password').value.trim();
   if (!pw) return;
 
-  // Validate by making a test request
   document.getElementById('auth-error').style.display = 'none';
 
-  fetch(`${API_BASE}/clients`, {
-    headers: { 'x-admin-password': pw },
+  fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'admin', password: pw }),
   })
     .then(r => {
-      if (r.ok) {
-        sessionStorage.setItem('qrb_admin_pw', pw);
-        document.getElementById('auth-screen').style.display = 'none';
-        document.getElementById('app').style.display = 'block';
-        return r.json();
-      } else {
-        throw new Error('Invalid');
-      }
+      if (r.ok) return r.json();
+      throw new Error('Invalid');
     })
-    .then(clients => {
-      allClients = clients;
-      renderClientList();
+    .then(data => {
+      sessionStorage.setItem('qrb_admin_token', data.token);
+      document.getElementById('auth-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      return fetchClients();
     })
     .catch(() => {
       document.getElementById('auth-error').style.display = 'block';
@@ -915,17 +914,17 @@ function login() {
 }
 
 function logout() {
-  sessionStorage.removeItem('qrb_admin_pw');
+  sessionStorage.removeItem('qrb_admin_token');
   location.reload();
 }
 
 // Auto-login if session exists
 function tryAutoLogin() {
-  const pw = getPassword();
-  if (!pw) return;
+  const token = sessionStorage.getItem('qrb_admin_token');
+  if (!token) return;
 
   fetch(`${API_BASE}/clients`, {
-    headers: { 'x-admin-password': pw },
+    headers: getAuthHeaders(),
   })
     .then(r => {
       if (r.ok) {
@@ -933,7 +932,7 @@ function tryAutoLogin() {
         document.getElementById('app').style.display = 'block';
         return r.json();
       } else {
-        sessionStorage.removeItem('qrb_admin_pw');
+        sessionStorage.removeItem('qrb_admin_token');
         throw new Error('Expired');
       }
     })
@@ -949,7 +948,7 @@ function tryAutoLogin() {
 // ============================================================
 function fetchClients() {
   fetch(`${API_BASE}/clients`, {
-    headers: { 'x-admin-password': getPassword() },
+    headers: getAuthHeaders(),
   })
     .then(r => r.json())
     .then(clients => {
@@ -1199,7 +1198,7 @@ async function saveClient() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-admin-password': getPassword(),
+        ...getAuthHeaders(),
       },
       body: JSON.stringify(payload),
     });
@@ -1242,7 +1241,7 @@ async function deleteClient() {
   try {
     const res = await fetch(`${API_BASE}/clients?id=${editingClient.id}`, {
       method: 'DELETE',
-      headers: { 'x-admin-password': getPassword() },
+      headers: getAuthHeaders(),
     });
 
     if (!res.ok) throw new Error('Delete failed');
@@ -1291,7 +1290,7 @@ async function loadLeads(clientId) {
 
   try {
     const res = await fetch(`${API_BASE}/leads?client_id=${clientId}`, {
-      headers: { 'x-admin-password': getPassword() },
+      headers: getAuthHeaders(),
     });
 
     if (!res.ok) throw new Error('Failed to load leads');
@@ -1389,7 +1388,7 @@ async function loadCallLogs(clientId) {
 
   try {
     const res = await fetch(`${API_BASE}/call-logs?client_id=${clientId}`, {
-      headers: { 'x-admin-password': getPassword() },
+      headers: getAuthHeaders(),
     });
 
     if (!res.ok) throw new Error('Failed to load call logs');

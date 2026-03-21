@@ -14,6 +14,7 @@
 // ============================================================
 
 import { getCached, setCached } from '../_cache.js';
+import { validateTwilioSignature } from '../_twilio.js';
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -23,6 +24,13 @@ export default async function handler(req, res) {
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+
+  // ---- Twilio signature validation (optional — enabled when TWILIO_AUTH_TOKEN is set) ----
+  const twilioAuthToken = process.env.TWILIO_AUTH_TOKEN;
+  if (twilioAuthToken && !validateTwilioSignature(req, twilioAuthToken)) {
+    console.warn('WARNING: Twilio signature validation failed for /api/voice/incoming');
+    return res.status(403).send('<Response><Say>Request validation failed.</Say></Response>');
   }
 
   if (req.method !== 'POST') {

@@ -12,6 +12,8 @@
 //   SUPABASE_SERVICE_KEY
 // ============================================================
 
+import { validateTwilioSignature } from '../_twilio.js';
+
 export default async function handler(req, res) {
   // ---- CORS ----
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -20,6 +22,13 @@ export default async function handler(req, res) {
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+
+  // ---- Twilio signature validation (optional — enabled when TWILIO_AUTH_TOKEN is set) ----
+  const twilioAuthToken = process.env.TWILIO_AUTH_TOKEN;
+  if (twilioAuthToken && !validateTwilioSignature(req, twilioAuthToken)) {
+    console.warn('WARNING: Twilio signature validation failed for /api/voice/status');
+    return res.status(403).json({ error: 'Request validation failed' });
   }
 
   if (req.method !== 'POST') {

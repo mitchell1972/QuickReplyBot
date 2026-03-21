@@ -13,6 +13,11 @@
 //   RESEND_API_KEY       — Resend API key for email notifications
 // ============================================================
 
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+}
+
 export default async function handler(req, res) {
   // ---- CORS ----
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -154,7 +159,7 @@ export default async function handler(req, res) {
           <tr>
             <td style="background-color:#0D9488;padding:24px 32px;">
               <h1 style="margin:0;color:#FFFFFF;font-size:20px;font-weight:600;">New Lead Captured</h1>
-              <p style="margin:4px 0 0;color:#CCFBF1;font-size:14px;">${client.business_name || 'Your Website'}</p>
+              <p style="margin:4px 0 0;color:#CCFBF1;font-size:14px;">${escapeHtml(client.business_name) || 'Your Website'}</p>
             </td>
           </tr>
           <!-- Body -->
@@ -166,19 +171,19 @@ export default async function handler(req, res) {
               <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:6px;overflow:hidden;">
                 ${lead.name ? `<tr>
                   <td style="padding:12px 16px;background-color:#F9FAFB;border-bottom:1px solid #E5E7EB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Name</td>
-                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${lead.name}</td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${escapeHtml(lead.name)}</td>
                 </tr>` : ''}
                 ${lead.phone ? `<tr>
                   <td style="padding:12px 16px;background-color:#F9FAFB;border-bottom:1px solid #E5E7EB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Phone</td>
-                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${lead.phone}</td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${escapeHtml(lead.phone)}</td>
                 </tr>` : ''}
                 ${lead.email ? `<tr>
                   <td style="padding:12px 16px;background-color:#F9FAFB;border-bottom:1px solid #E5E7EB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Email</td>
-                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;"><a href="mailto:${lead.email}" style="color:#0D9488;text-decoration:none;">${lead.email}</a></td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;"><a href="mailto:${escapeHtml(lead.email)}" style="color:#0D9488;text-decoration:none;">${escapeHtml(lead.email)}</a></td>
                 </tr>` : ''}
                 ${lead.details ? `<tr>
                   <td style="padding:12px 16px;background-color:#F9FAFB;border-bottom:1px solid #E5E7EB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Interested In</td>
-                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${lead.details}</td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:14px;color:#111827;">${escapeHtml(lead.details)}</td>
                 </tr>` : ''}
                 <tr>
                   <td style="padding:12px 16px;background-color:#F9FAFB;font-size:13px;color:#6B7280;font-weight:600;width:120px;">Received</td>
@@ -210,10 +215,15 @@ export default async function handler(req, res) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            from: 'QuickReply Leads <leads@mitobaconsulting.com>',
+            from: 'Mitoba Consulting <leads@mitobaconsulting.com>',
+            reply_to: 'hello@mitobaconsulting.com',
             to: [client.email],
-            subject: `New lead from your website — ${leadName}`,
+            subject: `${escapeHtml(leadName)} enquired via your website`,
             html: htmlBody,
+            text: `New lead for ${client.business_name || 'your business'}:\n\nName: ${lead.name || 'Not provided'}\nEmail: ${lead.email || 'Not provided'}\nPhone: ${lead.phone || 'Not provided'}\nInterested in: ${lead.details || 'Not specified'}\nReceived: ${capturedAt}\n\nFollow up quickly to maximise your chances of converting this lead.\n\n— QuickReply from Mitoba Consulting`,
+            headers: {
+              'List-Unsubscribe': '<mailto:hello@mitobaconsulting.com?subject=Unsubscribe>',
+            },
           }),
         });
 

@@ -59,8 +59,9 @@ export default async function handler(req, res) {
     // ================================================================
     if (req.method === 'GET') {
       // Fetch all clients (including inactive)
+      const safeColumns = 'id,slug,business_name,business_type,location,phone,email,theme_primary_color,theme_bot_name,theme_bot_avatar,theme_welcome_message,theme_input_placeholder,theme_header_subtitle,quick_replies,system_prompt,webhook_url,plan,rate_limit_per_minute,max_conversations_per_month,is_active,created_at,updated_at,voice_enabled,twilio_phone,voice_greeting,voice_language,voice_name,transfer_phone,calendar_connected,calendar_provider,business_hours_start,business_hours_end,timezone,lead_count,conversation_count';
       const clientsRes = await fetch(
-        `${supabaseUrl}/rest/v1/clients?select=*&order=created_at.desc`,
+        `${supabaseUrl}/rest/v1/clients?select=${safeColumns}&order=created_at.desc`,
         { headers }
       );
 
@@ -71,38 +72,7 @@ export default async function handler(req, res) {
 
       const clients = await clientsRes.json();
 
-      // Fetch lead counts per client
-      const leadsRes = await fetch(
-        `${supabaseUrl}/rest/v1/rpc/`,
-        {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({}),
-        }
-      ).catch(() => null);
-
-      // Simpler approach: fetch lead counts via a grouped query
-      // Supabase REST doesn't support GROUP BY, so we fetch all lead client_ids
-      const leadCountsRes = await fetch(
-        `${supabaseUrl}/rest/v1/leads?select=client_id`,
-        { headers }
-      );
-
-      let leadCounts = {};
-      if (leadCountsRes.ok) {
-        const allLeads = await leadCountsRes.json();
-        allLeads.forEach(lead => {
-          leadCounts[lead.client_id] = (leadCounts[lead.client_id] || 0) + 1;
-        });
-      }
-
-      // Merge lead counts into clients
-      const enrichedClients = clients.map(client => ({
-        ...client,
-        lead_count: leadCounts[client.id] || 0,
-      }));
-
-      return res.status(200).json(enrichedClients);
+      return res.status(200).json(clients);
     }
 
     // ================================================================

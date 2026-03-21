@@ -18,6 +18,7 @@
 
 import { getCached, setCached } from '../_cache.js';
 import { getBaseUrl } from '../_auth.js';
+import { validateTwilioSignature } from '../_twilio.js';
 
 // In-memory fallback for conversation history (survives warm invocations)
 const conversationCache = new Map();
@@ -42,6 +43,14 @@ export default async function handler(req, res) {
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+
+  // ---- Twilio signature validation (optional — enabled when TWILIO_AUTH_TOKEN is set) ----
+  const twilioAuthToken = process.env.TWILIO_AUTH_TOKEN;
+  if (twilioAuthToken && !validateTwilioSignature(req, twilioAuthToken)) {
+    console.warn('WARNING: Twilio signature validation failed for /api/voice/respond');
+    res.setHeader('Content-Type', 'text/xml');
+    return res.status(403).send('<Response><Say>Request validation failed.</Say></Response>');
   }
 
   if (req.method !== 'POST') {

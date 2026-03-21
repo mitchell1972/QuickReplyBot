@@ -43,7 +43,9 @@ export default async function handler(req, res) {
   }
 
   // ---- Validate params ----
-  const { client_id } = req.query;
+  const { client_id, limit: limitParam, offset: offsetParam } = req.query;
+  const limit = Math.min(Math.max(parseInt(limitParam, 10) || 100, 1), 1000);
+  const offset = Math.max(parseInt(offsetParam, 10) || 0, 0);
 
   if (!client_id) {
     return res.status(400).json({ error: 'Missing required query parameter: client_id' });
@@ -67,7 +69,7 @@ export default async function handler(req, res) {
   try {
     // ---- Fetch call logs for this client ----
     const callsRes = await fetch(
-      `${supabaseUrl}/rest/v1/call_logs?client_id=eq.${encodeURIComponent(client_id)}&order=created_at.desc`,
+      `${supabaseUrl}/rest/v1/call_logs?client_id=eq.${encodeURIComponent(client_id)}&order=created_at.desc&limit=${limit}&offset=${offset}`,
       { headers }
     );
 

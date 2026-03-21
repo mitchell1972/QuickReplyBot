@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "AI chatbot service — Mitoba Digital Ltd",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "dev": "vercel dev",
     "deploy": "vercel --prod"

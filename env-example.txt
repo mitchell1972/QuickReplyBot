@@ -5,13 +5,34 @@
 # or add these in Vercel Dashboard → Settings → Environment Variables
 # ============================================================
 
-# Required: Your Anthropic API key
-CLAUDE_API_KEY=sk-ant-api03-xxxxxxxxxxxxx
+# Required
+CLAUDE_API_KEY=sk-ant-...
+SUPABASE_URL=https://xxx.supabase.co
+SUPABASE_SERVICE_KEY=eyJ...
+ADMIN_PASSWORD=your-strong-admin-password
+JWT_SECRET=your-random-jwt-secret-min-32-chars
 
-# Optional: Restrict which websites can use your chatbot API
-# Comma-separated list of allowed origins
-# Leave blank to allow all origins (fine for testing)
-ALLOWED_ORIGINS=https://smithsplumbing.co.uk,https://riverside-dental.co.uk
+# Email notifications (optional)
+RESEND_API_KEY=re_...
 
-# Optional: Rate limit per IP per minute (default: 20)
+# Google Calendar (optional)
+GOOGLE_CLIENT_ID=xxx.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-...
+
+# Microsoft Calendar (optional)
+MICROSOFT_CLIENT_ID=xxx-xxx-xxx
+MICROSOFT_CLIENT_SECRET=xxx
+
+# Chat rate limiting (optional)
+ALLOWED_ORIGINS=https://yourdomain.com,https://anotherdomain.com
 RATE_LIMIT_PER_MINUTE=20
+
+# Caching (optional - falls back to in-memory)
+KV_REST_API_URL=https://xxx.upstash.io
+KV_REST_API_TOKEN=xxx
+
+# Base URL (optional - auto-detected from request)
+BASE_URL=https://your-deployment.vercel.app
+
+# Twilio voice (optional)
+TWILIO_AUTH_TOKEN=your-twilio-auth-token

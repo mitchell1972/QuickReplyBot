@@ -27,7 +27,9 @@ export default async function handler(req, res) {
   }
 
   // ---- Validate query params ----
-  const { slug, password } = req.query;
+  const { slug, password, limit: limitParam, offset: offsetParam } = req.query;
+  const limit = Math.min(Math.max(parseInt(limitParam, 10) || 100, 1), 1000);
+  const offset = Math.max(parseInt(offsetParam, 10) || 0, 0);
 
   if (!slug || !password) {
     return res.status(400).json({ error: 'Missing required params: slug and password' });
@@ -82,7 +84,7 @@ export default async function handler(req, res) {
 
     // ---- Fetch all call logs for this client, sorted by created_at desc ----
     const callsRes = await fetch(
-      `${supabaseUrl}/rest/v1/call_logs?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.desc`,
+      `${supabaseUrl}/rest/v1/call_logs?client_id=eq.${encodeURIComponent(clientId)}&order=created_at.desc&limit=${limit}&offset=${offset}`,
       { headers }
     );
 

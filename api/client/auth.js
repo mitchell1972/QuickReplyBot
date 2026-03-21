@@ -12,6 +12,8 @@
 //   SUPABASE_SERVICE_KEY — service-role key (bypasses RLS)
 // ============================================================
 
+import { generateClientToken } from '../_auth.js';
+
 export default async function handler(req, res) {
   // ---- CORS ----
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -80,8 +82,19 @@ export default async function handler(req, res) {
 
     const client = clients[0];
 
+    // Generate a JWT token for the client session
+    let token = null;
+    try {
+      token = generateClientToken(slug, password);
+    } catch (e) {
+      // JWT generation is best-effort; dashboard still works without it
+      console.error('JWT generation failed:', e.message);
+    }
+
     return res.status(200).json({
       success: true,
+      token,
+      expiresIn: token ? 86400 : undefined,
       client: {
         business_name: client.business_name,
         slug: client.slug,

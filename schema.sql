@@ -310,3 +310,21 @@ create policy "Authenticated users can read call_logs"
 
 create policy "Authenticated users can insert call_logs"
   on call_logs for insert to authenticated with check (true);
+
+-- ============================================================
+-- Calendar Integration Columns
+-- ============================================================
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS google_refresh_token text;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS google_access_token text;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS google_token_expiry timestamptz;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS microsoft_refresh_token text;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS microsoft_access_token text;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS microsoft_token_expiry timestamptz;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS calendar_provider text DEFAULT 'google';
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS calendar_connected boolean DEFAULT false;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS business_hours_start text DEFAULT '09:00';
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS business_hours_end text DEFAULT '17:00';
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS timezone text DEFAULT 'Europe/London';
+
+-- Voice — transfer phone (supplements existing voice columns)
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS transfer_phone text;

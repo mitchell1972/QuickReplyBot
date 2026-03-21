@@ -34,7 +34,17 @@ function base64urlDecode(str) {
 // ---- JWT secret ----
 
 function getSecret() {
-  return process.env.JWT_SECRET || process.env.ADMIN_PASSWORD || '';
+  const secret = process.env.JWT_SECRET || process.env.ADMIN_PASSWORD;
+  if (!secret) throw new Error('JWT_SECRET or ADMIN_PASSWORD must be set');
+  return secret;
+}
+
+// ---- Timing-safe string comparison ----
+
+function timingSafeCompare(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
 // ---- JWT creation ----
@@ -123,7 +133,7 @@ export function verifyToken(token, secret) {
  */
 export function generateAdminToken(adminPassword) {
   const expected = process.env.ADMIN_PASSWORD;
-  if (!expected || adminPassword !== expected) return null;
+  if (!expected || !timingSafeCompare(adminPassword, expected)) return null;
 
   return createToken({ role: 'admin' }, getSecret(), 86400);
 }
@@ -136,7 +146,7 @@ export function generateAdminToken(adminPassword) {
  */
 export function generateClientToken(slug, password) {
   const expectedPassword = slug + '2026';
-  if (password !== expectedPassword) return null;
+  if (!timingSafeCompare(password, expectedPassword)) return null;
 
   return createToken({ role: 'client', slug }, getSecret(), 86400);
 }
@@ -175,13 +185,13 @@ export function verifyAdminAuth(req) {
   }
 
   const headerPassword = req.headers['x-admin-password'];
-  if (headerPassword && headerPassword === adminPassword) {
+  if (headerPassword && timingSafeCompare(headerPassword, adminPassword)) {
     return { authenticated: true };
   }
 
   // 3. ?key= query param (backward compat)
   const queryKey = req.query && req.query.key;
-  if (queryKey && queryKey === adminPassword) {
+  if (queryKey && timingSafeCompare(queryKey, adminPassword)) {
     return { authenticated: true };
   }
 
@@ -218,7 +228,7 @@ export function verifyClientAuth(req, expectedSlug) {
 
   // 2. password = slug + "2026" (backward compat)
   const { password } = req.body || {};
-  if (password && password === expectedSlug + '2026') {
+  if (password && timingSafeCompare(password, expectedSlug + '2026')) {
     return { authenticated: true };
   }
 

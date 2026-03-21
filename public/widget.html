@@ -433,7 +433,7 @@ async function callClaudeAPI(userMessage) {
 }
 
 async function handleLeadCapture(leadData) {
-  console.log('Lead captured:', leadData);
+  // PII removed from production logs
 
   // POST lead to the /api/lead endpoint with the slug
   try {

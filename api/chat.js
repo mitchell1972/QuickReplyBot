@@ -11,6 +11,8 @@
 //   ALLOWED_ORIGINS (optional — global fallback)
 // ============================================================
 
+import { getCached, setCached } from './_cache.js';
+
 // Per-IP rate limiter (resets on cold start)
 const rateLimitMap = new Map();
 
@@ -104,6 +106,39 @@ export default async function handler(req, res) {
     }
   }
 
+  // ---- Resolve system prompt (prefer DB over client-supplied) ----
+  let systemPrompt = system || '';
+  if (slug && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY) {
+    const cacheKey = `system_prompt:${slug}`;
+    let cached = getCached(cacheKey);
+    if (!cached) {
+      try {
+        const spRes = await fetch(
+          `${process.env.SUPABASE_URL}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=system_prompt&limit=1`,
+          {
+            headers: {
+              'apikey': process.env.SUPABASE_SERVICE_KEY,
+              'Authorization': `Bearer ${process.env.SUPABASE_SERVICE_KEY}`,
+              'Accept': 'application/json',
+            },
+          }
+        );
+        if (spRes.ok) {
+          const rows = await spRes.json();
+          if (rows && rows.length > 0 && rows[0].system_prompt) {
+            cached = rows[0].system_prompt;
+            setCached(cacheKey, cached, 300);
+          }
+        }
+      } catch (e) {
+        // Fall back to client-supplied prompt
+      }
+    }
+    if (cached) {
+      systemPrompt = cached;
+    }
+  }
+
   // ---- Call Claude API ----
   const apiKey = process.env.CLAUDE_API_KEY;
 
@@ -123,7 +158,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         model: 'claude-sonnet-4-6',
         max_tokens: 500,
-        system: system || '',
+        system: systemPrompt,
         messages: messages,
       }),
     });
