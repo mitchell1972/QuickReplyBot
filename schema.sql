@@ -232,3 +232,81 @@ create unique index idx_client_stats_id on client_stats (id);
 
 -- Refresh every hour via pg_cron:
 -- select cron.schedule('refresh-client-stats', '0 * * * *', 'refresh materialized view concurrently client_stats');
+
+-- ============================================================
+-- Voice AI / Twilio Support
+-- ============================================================
+
+-- -----------------------------------------------------------
+-- Add voice columns to clients table
+-- -----------------------------------------------------------
+alter table clients add column twilio_phone    text;
+alter table clients add column voice_enabled   boolean     default false;
+alter table clients add column voice_greeting  text;
+alter table clients add column voice_language  text        default 'en-GB';
+alter table clients add column voice_name      text        default 'Polly.Amy';
+
+-- Index for looking up a client by their Twilio phone number
+create index idx_clients_twilio_phone on clients (twilio_phone) where twilio_phone is not null;
+
+-- -----------------------------------------------------------
+-- voice_conversations — full conversation log for each call
+-- -----------------------------------------------------------
+create table voice_conversations (
+  call_sid          text        primary key,
+  client_id         uuid        not null references clients (id) on delete cascade,
+  caller_phone      text        not null,
+  messages          jsonb       default '[]'::jsonb,
+  duration_seconds  integer,
+  status            text,        -- completed, failed, busy, no-answer, etc.
+  lead_captured     boolean     default false,
+  created_at        timestamptz default now(),
+  updated_at        timestamptz default now()
+);
+
+create index idx_voice_conversations_client_id on voice_conversations (client_id, created_at desc);
+
+-- Auto-update updated_at (reuses existing trigger function)
+create trigger trg_voice_conversations_updated_at
+  before update on voice_conversations
+  for each row
+  execute function update_updated_at();
+
+-- -----------------------------------------------------------
+-- call_logs — lightweight per-call record for reporting
+-- -----------------------------------------------------------
+create table call_logs (
+  id                uuid        primary key default gen_random_uuid(),
+  client_id         uuid        not null references clients (id) on delete cascade,
+  call_sid          text,
+  caller_phone      text,
+  duration_seconds  integer,
+  status            text,
+  transcript        text,
+  lead_captured     boolean     default false,
+  created_at        timestamptz default now()
+);
+
+create index idx_call_logs_client_id on call_logs (client_id, created_at desc);
+create index idx_call_logs_call_sid  on call_logs (call_sid) where call_sid is not null;
+
+-- -----------------------------------------------------------
+-- Row-Level Security for voice tables
+-- -----------------------------------------------------------
+alter table voice_conversations enable row level security;
+alter table call_logs            enable row level security;
+
+create policy "Authenticated users can read voice_conversations"
+  on voice_conversations for select to authenticated using (true);
+
+create policy "Authenticated users can insert voice_conversations"
+  on voice_conversations for insert to authenticated with check (true);
+
+create policy "Authenticated users can update voice_conversations"
+  on voice_conversations for update to authenticated using (true);
+
+create policy "Authenticated users can read call_logs"
+  on call_logs for select to authenticated using (true);
+
+create policy "Authenticated users can insert call_logs"
+  on call_logs for insert to authenticated with check (true);

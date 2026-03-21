@@ -781,6 +781,50 @@ When you detect the user has provided their name and phone or email, format a JS
         </div>
       </div>
 
+      <!-- Phone / Voice AI -->
+      <div class="form-panel">
+        <h3>Phone / Voice AI</h3>
+        <div class="form-group">
+          <div class="toggle-wrap">
+            <label class="toggle">
+              <input type="checkbox" id="f-voice-enabled">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="toggle-label">Voice AI Enabled</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="f-twilio-phone">Twilio Phone Number</label>
+          <input type="tel" id="f-twilio-phone" placeholder="+44...">
+          <div class="form-hint">The Twilio number assigned to this client for inbound calls.</div>
+        </div>
+        <div class="form-group">
+          <label for="f-voice-greeting">Voice Greeting</label>
+          <textarea id="f-voice-greeting" rows="3" placeholder="Hello, you've reached [business]. How can I help?"></textarea>
+          <div class="form-hint">Custom greeting spoken when a caller connects.</div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="f-voice-name">Voice</label>
+            <select id="f-voice-name">
+              <option value="Polly.Amy">Polly.Amy (British Female)</option>
+              <option value="Polly.Brian">Polly.Brian (British Male)</option>
+              <option value="Polly.Emma">Polly.Emma (British Female Alt)</option>
+              <option value="Polly.Joanna">Polly.Joanna (US Female)</option>
+              <option value="Polly.Matthew">Polly.Matthew (US Male)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="f-voice-language">Language</label>
+            <select id="f-voice-language">
+              <option value="en-GB">en-GB</option>
+              <option value="en-US">en-US</option>
+              <option value="en-AU">en-AU</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <!-- Actions -->
       <div class="form-actions">
         <button class="btn btn-primary" id="btn-save" onclick="saveClient()">Save Client</button>
@@ -790,15 +834,31 @@ When you detect the user has provided their name and phone or email, format a JS
         <button class="btn btn-danger btn-sm" id="btn-delete" onclick="deleteClient()" style="display:none">Deactivate</button>
       </div>
 
-      <!-- Leads Section (shown when editing) -->
+      <!-- Leads / Call Logs Section (shown when editing) -->
       <div class="leads-section" id="leads-section" style="display:none">
-        <div class="form-panel">
+        <div style="display:flex;gap:12px;margin-bottom:16px;">
+          <button class="btn btn-primary btn-sm" id="tab-leads" onclick="showLeadsTab()">View Leads</button>
+          <button class="btn btn-outline btn-sm" id="tab-calls" onclick="showCallLogsTab()">Call Logs</button>
+        </div>
+
+        <!-- Leads Tab -->
+        <div class="form-panel" id="leads-tab">
           <div class="leads-header">
             <h3 style="margin-bottom:0;padding-bottom:0;border:none;">Captured Leads</h3>
             <button class="btn btn-outline btn-sm" onclick="exportLeadsCSV()">Export CSV</button>
           </div>
           <div id="leads-content">
             <p style="color:var(--text-muted);font-size:14px;">Loading leads...</p>
+          </div>
+        </div>
+
+        <!-- Call Logs Tab -->
+        <div class="form-panel" id="call-logs-tab" style="display:none">
+          <div class="leads-header">
+            <h3 style="margin-bottom:0;padding-bottom:0;border:none;">Call Logs</h3>
+          </div>
+          <div id="call-logs-content">
+            <p style="color:var(--text-muted);font-size:14px;">Loading call logs...</p>
           </div>
         </div>
       </div>
@@ -1001,6 +1061,11 @@ function clearForm() {
   document.getElementById('f-webhook-url').value = '';
   document.getElementById('f-supabase-url').value = '';
   document.getElementById('f-supabase-key').value = '';
+  document.getElementById('f-voice-enabled').checked = false;
+  document.getElementById('f-twilio-phone').value = '';
+  document.getElementById('f-voice-greeting').value = '';
+  document.getElementById('f-voice-name').value = 'Polly.Amy';
+  document.getElementById('f-voice-language').value = 'en-GB';
   document.getElementById('qr-list').innerHTML = '';
   // Add two empty quick replies by default
   addQuickReply();
@@ -1025,6 +1090,11 @@ function populateForm(c) {
   document.getElementById('f-webhook-url').value = c.webhook_url || '';
   document.getElementById('f-supabase-url').value = c.supabase_url || '';
   document.getElementById('f-supabase-key').value = c.supabase_key || '';
+  document.getElementById('f-voice-enabled').checked = c.voice_enabled || false;
+  document.getElementById('f-twilio-phone').value = c.twilio_phone || '';
+  document.getElementById('f-voice-greeting').value = c.voice_greeting || '';
+  document.getElementById('f-voice-name').value = c.voice_name || 'Polly.Amy';
+  document.getElementById('f-voice-language').value = c.voice_language || 'en-GB';
 
   // Quick replies
   const qrList = document.getElementById('qr-list');
@@ -1109,6 +1179,11 @@ async function saveClient() {
     webhook_url: document.getElementById('f-webhook-url').value.trim() || null,
     supabase_url: document.getElementById('f-supabase-url').value.trim() || null,
     supabase_key: document.getElementById('f-supabase-key').value.trim() || null,
+    voice_enabled: document.getElementById('f-voice-enabled').checked,
+    twilio_phone: document.getElementById('f-twilio-phone').value.trim() || null,
+    voice_greeting: document.getElementById('f-voice-greeting').value.trim() || null,
+    voice_name: document.getElementById('f-voice-name').value,
+    voice_language: document.getElementById('f-voice-language').value,
   };
 
   if (editingClient) {
@@ -1286,6 +1361,78 @@ function exportLeadsCSV() {
   a.click();
   URL.revokeObjectURL(url);
   toast('CSV downloaded', 'success');
+}
+
+// ============================================================
+// CALL LOGS
+// ============================================================
+let currentCallLogs = [];
+
+function showLeadsTab() {
+  document.getElementById('leads-tab').style.display = '';
+  document.getElementById('call-logs-tab').style.display = 'none';
+  document.getElementById('tab-leads').className = 'btn btn-primary btn-sm';
+  document.getElementById('tab-calls').className = 'btn btn-outline btn-sm';
+}
+
+function showCallLogsTab() {
+  document.getElementById('leads-tab').style.display = 'none';
+  document.getElementById('call-logs-tab').style.display = '';
+  document.getElementById('tab-leads').className = 'btn btn-outline btn-sm';
+  document.getElementById('tab-calls').className = 'btn btn-primary btn-sm';
+  if (editingClient) loadCallLogs(editingClient.id);
+}
+
+async function loadCallLogs(clientId) {
+  const container = document.getElementById('call-logs-content');
+  container.innerHTML = '<p style="color:var(--text-muted);font-size:14px;"><span class="spinner spinner-dark"></span> Loading call logs...</p>';
+
+  try {
+    const res = await fetch(`${API_BASE}/call-logs?client_id=${clientId}`, {
+      headers: { 'x-admin-password': getPassword() },
+    });
+
+    if (!res.ok) throw new Error('Failed to load call logs');
+
+    currentCallLogs = await res.json();
+
+    if (currentCallLogs.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center;padding:32px;color:var(--text-muted);">
+          <div style="font-size:32px;margin-bottom:8px;">&#x1F4DE;</div>
+          <p>No call logs yet</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="leads-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Caller</th>
+              <th>Duration</th>
+              <th>Status</th>
+              <th>Lead</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${currentCallLogs.map(cl => `
+              <tr>
+                <td>${esc(cl.caller_phone || '-')}</td>
+                <td>${cl.duration_seconds != null ? cl.duration_seconds + 's' : '-'}</td>
+                <td>${esc(cl.status || '-')}</td>
+                <td>${cl.lead_captured ? '<span style="color:var(--success);font-weight:600;">Yes</span>' : 'No'}</td>
+                <td style="white-space:nowrap;">${formatDate(cl.created_at)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    container.innerHTML = `<p style="color:var(--danger);font-size:14px;">Failed to load call logs. ${esc(err.message)}</p>`;
+  }
 }
 
 // ============================================================
