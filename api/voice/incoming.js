@@ -13,6 +13,8 @@
 //   SUPABASE_SERVICE_KEY
 // ============================================================
 
+import { getCached, setCached } from '../_cache.js';
+
 export default async function handler(req, res) {
   // ---- CORS ----
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -58,36 +60,42 @@ export default async function handler(req, res) {
     // Normalise the To number (strip spaces/dashes) for matching
     const normalisedTo = To.replace(/[\s-]/g, '');
 
-    const clientRes = await fetch(
-      `${supabaseUrl}/rest/v1/clients?twilio_phone=eq.${encodeURIComponent(normalisedTo)}&is_active=eq.true&select=slug,business_name,theme_welcome_message&limit=1`,
-      {
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-          'Accept': 'application/json',
-        },
+    // Check cache first
+    let client = getCached(`phone:${normalisedTo}`);
+
+    if (!client) {
+      const clientRes = await fetch(
+        `${supabaseUrl}/rest/v1/clients?twilio_phone=eq.${encodeURIComponent(normalisedTo)}&is_active=eq.true&select=slug,business_name,theme_welcome_message&limit=1`,
+        {
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+            'Accept': 'application/json',
+          },
+        }
+      );
+
+      if (!clientRes.ok) {
+        console.error('Supabase client lookup error:', clientRes.status);
+        res.setHeader('Content-Type', 'text/xml');
+        return res.status(502).send(
+          '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Amy">Sorry, we are experiencing technical difficulties. Please try again later.</Say></Response>'
+        );
       }
-    );
 
-    if (!clientRes.ok) {
-      console.error('Supabase client lookup error:', clientRes.status);
-      res.setHeader('Content-Type', 'text/xml');
-      return res.status(502).send(
-        '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Amy">Sorry, we are experiencing technical difficulties. Please try again later.</Say></Response>'
-      );
+      const clients = await clientRes.json();
+
+      if (!clients || clients.length === 0) {
+        console.error('No client found for Twilio number:', normalisedTo);
+        res.setHeader('Content-Type', 'text/xml');
+        return res.status(200).send(
+          '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Amy">Sorry, this number is not configured. Goodbye.</Say><Hangup/></Response>'
+        );
+      }
+
+      client = clients[0];
+      setCached(`phone:${normalisedTo}`, client, 300);
     }
-
-    const clients = await clientRes.json();
-
-    if (!clients || clients.length === 0) {
-      console.error('No client found for Twilio number:', normalisedTo);
-      res.setHeader('Content-Type', 'text/xml');
-      return res.status(200).send(
-        '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Amy">Sorry, this number is not configured. Goodbye.</Say><Hangup/></Response>'
-      );
-    }
-
-    const client = clients[0];
 
     // ---- Build voice welcome message ----
     const businessName = client.business_name || 'our office';

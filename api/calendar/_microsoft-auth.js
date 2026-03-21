@@ -11,7 +11,19 @@
 //   SUPABASE_SERVICE_KEY    — service-role key (bypasses RLS)
 // ============================================================
 
-const MICROSOFT_REDIRECT_URI = 'https://quickreplybot-pink.vercel.app/api/calendar/microsoft-callback';
+import { getBaseUrl } from '../_auth.js';
+
+/**
+ * Build the Microsoft OAuth2 redirect URI dynamically.
+ * @param {object} [req] — Vercel request object (optional)
+ * @returns {string} redirect URI
+ */
+export function getMicrosoftRedirectUri(req) {
+  return `${getBaseUrl(req)}/api/calendar/microsoft-callback`;
+}
+
+// Keep static export for backward compat (used where req is unavailable)
+const MICROSOFT_REDIRECT_URI = `${process.env.BASE_URL || 'https://quickreplybot-pink.vercel.app'}/api/calendar/microsoft-callback`;
 
 const SCOPES = 'openid profile offline_access Calendars.ReadWrite';
 

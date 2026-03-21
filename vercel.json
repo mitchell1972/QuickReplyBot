@@ -88,6 +88,10 @@
       "dest": "/api/calendar/microsoft-callback.js"
     },
     {
+      "src": "/api/auth/login",
+      "dest": "/api/auth/login.js"
+    },
+    {
       "src": "/(.*)",
       "dest": "/public/$1"
     }

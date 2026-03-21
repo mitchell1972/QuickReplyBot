@@ -14,7 +14,8 @@
 //   SUPABASE_SERVICE_KEY    — service-role key (bypasses RLS)
 // ============================================================
 
-import { MICROSOFT_REDIRECT_URI } from './_microsoft-auth.js';
+import { MICROSOFT_REDIRECT_URI, getMicrosoftRedirectUri } from './_microsoft-auth.js';
+import { getBaseUrl } from '../_auth.js';
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -62,7 +63,7 @@ export default async function handler(req, res) {
         client_id: clientId,
         client_secret: clientSecret,
         code,
-        redirect_uri: MICROSOFT_REDIRECT_URI,
+        redirect_uri: getMicrosoftRedirectUri(req),
         grant_type: 'authorization_code',
       }),
     });
@@ -135,7 +136,7 @@ export default async function handler(req, res) {
     }
 
     // ---- Redirect to success page ----
-    const successUrl = `https://quickreplybot-pink.vercel.app/admin.html?calendar=connected&slug=${encodeURIComponent(slug)}`;
+    const successUrl = `${getBaseUrl(req)}/admin.html?calendar=connected&slug=${encodeURIComponent(slug)}`;
     return res.redirect(302, successUrl);
   } catch (error) {
     console.error('Microsoft callback error:', error.message);

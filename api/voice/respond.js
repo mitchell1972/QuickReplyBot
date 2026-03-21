@@ -16,6 +16,9 @@
 //   CLAUDE_API_KEY
 // ============================================================
 
+import { getCached, setCached } from '../_cache.js';
+import { getBaseUrl } from '../_auth.js';
+
 // In-memory fallback for conversation history (survives warm invocations)
 const conversationCache = new Map();
 
@@ -123,36 +126,50 @@ export default async function handler(req, res) {
       messages = messages.slice(-20);
     }
 
-    // ---- Fetch client system prompt from Supabase ----
-    const clientRes = await fetch(
-      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=system_prompt,business_name,email,transfer_phone,voice_name,voice_language&limit=1`,
-      {
-        headers: {
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-          'Accept': 'application/json',
-        },
+    // ---- Fetch client system prompt (cached 5 min) ----
+    let client = getCached(`client:${slug}`);
+
+    if (!client) {
+      const clientRes = await fetch(
+        `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=system_prompt,business_name,email,transfer_phone,voice_name,voice_language&limit=1`,
+        {
+          headers: {
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+            'Accept': 'application/json',
+          },
+        }
+      );
+
+      if (!clientRes.ok) {
+        console.error('Supabase client lookup error:', clientRes.status);
+        res.setHeader('Content-Type', 'text/xml');
+        return res.status(502).send(
+          '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Amy">Sorry, we are experiencing technical difficulties.</Say><Hangup/></Response>'
+        );
       }
-    );
 
-    if (!clientRes.ok) {
-      console.error('Supabase client lookup error:', clientRes.status);
-      res.setHeader('Content-Type', 'text/xml');
-      return res.status(502).send(
-        '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Amy">Sorry, we are experiencing technical difficulties.</Say><Hangup/></Response>'
-      );
+      const clients = await clientRes.json();
+
+      if (!clients || clients.length === 0) {
+        res.setHeader('Content-Type', 'text/xml');
+        return res.status(200).send(
+          '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Amy">Sorry, this service is no longer available. Goodbye.</Say><Hangup/></Response>'
+        );
+      }
+
+      client = clients[0];
+
+      // Cache only the fields needed for voice responses
+      setCached(`client:${slug}`, {
+        system_prompt: client.system_prompt,
+        business_name: client.business_name,
+        email: client.email,
+        transfer_phone: client.transfer_phone,
+        voice_name: client.voice_name,
+        voice_language: client.voice_language,
+      }, 300);
     }
-
-    const clients = await clientRes.json();
-
-    if (!clients || clients.length === 0) {
-      res.setHeader('Content-Type', 'text/xml');
-      return res.status(200).send(
-        '<?xml version="1.0" encoding="UTF-8"?><Response><Say voice="Polly.Amy">Sorry, this service is no longer available. Goodbye.</Say><Hangup/></Response>'
-      );
-    }
-
-    const client = clients[0];
     const systemPrompt = (client.system_prompt || '') + VOICE_SYSTEM_ADDENDUM;
 
     // ---- Call Claude API ----
@@ -206,7 +223,8 @@ export default async function handler(req, res) {
     if (bookingMatch) {
       try {
         const bookingData = JSON.parse(bookingMatch[1]);
-        const bookingRes = await fetch('https://quickreplybot-pink.vercel.app/api/calendar/book', {
+        const baseUrl = getBaseUrl(req);
+        const bookingRes = await fetch(`${baseUrl}/api/calendar/book`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

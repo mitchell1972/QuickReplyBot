@@ -14,7 +14,8 @@
 //   SUPABASE_SERVICE_KEY — service-role key (bypasses RLS)
 // ============================================================
 
-import { REDIRECT_URI } from './_google-auth.js';
+import { REDIRECT_URI, getRedirectUri } from './_google-auth.js';
+import { getBaseUrl } from '../_auth.js';
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -62,7 +63,7 @@ export default async function handler(req, res) {
         client_id: clientId,
         client_secret: clientSecret,
         code,
-        redirect_uri: REDIRECT_URI,
+        redirect_uri: getRedirectUri(req),
         grant_type: 'authorization_code',
       }),
     });
@@ -134,7 +135,7 @@ export default async function handler(req, res) {
     }
 
     // ---- Redirect to success page ----
-    const successUrl = `https://quickreplybot-pink.vercel.app/admin.html?calendar=connected&slug=${encodeURIComponent(slug)}`;
+    const successUrl = `${getBaseUrl(req)}/admin.html?calendar=connected&slug=${encodeURIComponent(slug)}`;
     return res.redirect(302, successUrl);
   } catch (error) {
     console.error('Callback error:', error.message);

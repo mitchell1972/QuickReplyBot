@@ -1,38 +1,18 @@
 // ============================================================
 // api/config.js — Vercel Serverless Function (10K scale)
 // ============================================================
-// Returns client configuration by slug with in-memory caching.
+// Returns client configuration by slug with shared caching.
 // At 10K clients, this endpoint handles ~100K+ requests/day.
 //
 // Caching strategy:
-//   1. In-memory Map (survives across warm invocations, ~5min TTL)
+//   1. Shared cache (_cache.js) — in-memory + optional Vercel KV
 //   2. Vercel Edge Cache (s-maxage=300, stale-while-revalidate)
 //   3. Supabase as source of truth (hit only on cache miss)
 //
 // GET /api/config?slug=mitssy-dental
 // ============================================================
 
-// In-memory cache — persists across warm function invocations
-const configCache = new Map();
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
-
-function getCached(slug) {
-  const entry = configCache.get(slug);
-  if (entry && Date.now() - entry.timestamp < CACHE_TTL_MS) {
-    return entry.data;
-  }
-  configCache.delete(slug);
-  return null;
-}
-
-function setCache(slug, data) {
-  // Evict oldest entries if cache grows too large (prevent memory leaks)
-  if (configCache.size > 2000) {
-    const oldest = configCache.keys().next().value;
-    configCache.delete(oldest);
-  }
-  configCache.set(slug, { data, timestamp: Date.now() });
-}
+import { getCached, setCached } from './_cache.js';
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -60,8 +40,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid slug format' });
   }
 
-  // ---- Check in-memory cache first ----
-  const cached = getCached(slug);
+  // ---- Check cache first (in-memory + optional KV) ----
+  const cached = getCached(`config:${slug}`);
   if (cached) {
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=60');
     res.setHeader('X-Cache', 'HIT');
@@ -128,8 +108,8 @@ export default async function handler(req, res) {
       rateLimitPerMinute: client.rate_limit_per_minute || 20,
     };
 
-    // ---- Cache it ----
-    setCache(slug, config);
+    // ---- Cache it (5 min TTL) ----
+    setCached(`config:${slug}`, config, 300);
 
     // ---- Edge cache ----
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=60');

@@ -11,7 +11,19 @@
 //   SUPABASE_SERVICE_KEY — service-role key (bypasses RLS)
 // ============================================================
 
-const REDIRECT_URI = 'https://quickreplybot-pink.vercel.app/api/calendar/callback';
+import { getBaseUrl } from '../_auth.js';
+
+/**
+ * Build the Google OAuth2 redirect URI dynamically.
+ * @param {object} [req] — Vercel request object (optional)
+ * @returns {string} redirect URI
+ */
+export function getRedirectUri(req) {
+  return `${getBaseUrl(req)}/api/calendar/callback`;
+}
+
+// Keep static export for backward compat (used where req is unavailable)
+const REDIRECT_URI = `${process.env.BASE_URL || 'https://quickreplybot-pink.vercel.app'}/api/calendar/callback`;
 
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.readonly',
