@@ -40,8 +40,9 @@ export default async function handler(req, res) {
   }
 
   // ---- Auth check ----
+  // Allow connect via browser with ?key= query param or admin header
   const adminPassword = process.env.ADMIN_PASSWORD;
-  const providedPassword = req.headers['x-admin-password'];
+  const providedPassword = req.headers['x-admin-password'] || req.query.key;
 
   if (!adminPassword || providedPassword !== adminPassword) {
     return res.status(401).json({ error: 'Unauthorised' });
