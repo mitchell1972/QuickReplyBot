@@ -32,6 +32,54 @@
       "dest": "/api/lead.js"
     },
     {
+      "src": "/api/admin/calls",
+      "dest": "/api/admin/calls.js"
+    },
+    {
+      "src": "/api/client/auth",
+      "dest": "/api/client/auth.js"
+    },
+    {
+      "src": "/api/client/leads",
+      "dest": "/api/client/leads.js"
+    },
+    {
+      "src": "/api/client/calls",
+      "dest": "/api/client/calls.js"
+    },
+    {
+      "src": "/api/voice/incoming",
+      "dest": "/api/voice/incoming.js"
+    },
+    {
+      "src": "/api/voice/respond",
+      "dest": "/api/voice/respond.js"
+    },
+    {
+      "src": "/api/voice/status",
+      "dest": "/api/voice/status.js"
+    },
+    {
+      "src": "/api/voice/configure",
+      "dest": "/api/voice/configure.js"
+    },
+    {
+      "src": "/api/calendar/connect",
+      "dest": "/api/calendar/connect.js"
+    },
+    {
+      "src": "/api/calendar/callback",
+      "dest": "/api/calendar/callback.js"
+    },
+    {
+      "src": "/api/calendar/availability",
+      "dest": "/api/calendar/availability.js"
+    },
+    {
+      "src": "/api/calendar/book",
+      "dest": "/api/calendar/book.js"
+    },
+    {
       "src": "/(.*)",
       "dest": "/public/$1"
     }
