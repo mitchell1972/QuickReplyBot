@@ -25,6 +25,10 @@ You are speaking on a phone call. Keep responses short (1-3 sentences). Be conve
 [LEAD_CAPTURED]{"name":"...","phone":"...","email":"...","details":"..."}[/LEAD_CAPTURED]
 Continue speaking naturally after the block — the caller will not see it.
 
+If the caller wants to book an appointment, ask them: 1) What service they need, 2) Their preferred date, 3) Their preferred time. Once you have all three, include a booking tag at the end of your message:
+[BOOK_APPOINTMENT]{"service":"Teeth cleaning","date":"2026-03-25","time":"14:00","duration":30,"customer_name":"...","customer_phone":"...","customer_email":"..."}[/BOOK_APPOINTMENT]
+The system will check availability and create the booking. If the slot is taken, you'll be informed and can suggest alternatives. Continue speaking naturally after the block — the caller will not see it.
+
 If the caller asks to speak to a real person, a human, someone in charge, the manager, or the business owner, respond with exactly [TRANSFER_CALL] at the end of your message. Say something like "Of course, let me put you through now." before the tag. The caller will not see the tag.`;
 
 export default async function handler(req, res) {
@@ -195,14 +199,56 @@ export default async function handler(req, res) {
       }
     }
 
+    // ---- Parse appointment booking block ----
+    const bookingMatch = rawReply.match(/\[BOOK_APPOINTMENT\](.*?)\[\/BOOK_APPOINTMENT\]/s);
+    let bookingResultMessage = '';
+
+    if (bookingMatch) {
+      try {
+        const bookingData = JSON.parse(bookingMatch[1]);
+        const bookingRes = await fetch('https://quickreplybot-pink.vercel.app/api/calendar/book', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: slug,
+            service: bookingData.service || '',
+            date: bookingData.date || '',
+            time: bookingData.time || '',
+            duration: bookingData.duration || 30,
+            customer_name: bookingData.customer_name || '',
+            customer_phone: bookingData.customer_phone || '',
+            customer_email: bookingData.customer_email || '',
+          }),
+        });
+
+        if (bookingRes.ok) {
+          const bookingResult = await bookingRes.json();
+          bookingResultMessage = ` Your appointment has been confirmed for ${bookingData.date} at ${bookingData.time}.`;
+        } else {
+          const bookingErr = await bookingRes.json().catch(() => ({}));
+          console.error('Booking API error:', bookingRes.status, bookingErr);
+          bookingResultMessage = ` Unfortunately that time slot isn't available. Could you try another date or time?`;
+        }
+      } catch (bookingParseErr) {
+        console.error('Failed to parse booking JSON:', bookingParseErr.message);
+        bookingResultMessage = ` I'm sorry, there was an issue processing the booking. Could you repeat the details?`;
+      }
+    }
+
     // ---- Detect transfer request ----
     const wantsTransfer = rawReply.includes('[TRANSFER_CALL]');
 
     // ---- Clean response for speech ----
-    const cleanReply = rawReply
+    let cleanReply = rawReply
       .replace(/\[LEAD_CAPTURED\].*?\[\/LEAD_CAPTURED\]/gs, '')
+      .replace(/\[BOOK_APPOINTMENT\].*?\[\/BOOK_APPOINTMENT\]/gs, '')
       .replace(/\[TRANSFER_CALL\]/g, '')
       .trim();
+
+    // Append booking result to spoken response
+    if (bookingResultMessage) {
+      cleanReply += bookingResultMessage;
+    }
 
     // ---- Add assistant message to conversation ----
     messages.push({ role: 'assistant', content: rawReply });

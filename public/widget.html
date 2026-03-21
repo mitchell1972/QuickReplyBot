@@ -355,7 +355,41 @@ async function sendMessage(overrideText) {
 
     // Check for lead capture data
     const leadMatch = response.match(/\[LEAD_CAPTURED\](.*?)\[\/LEAD_CAPTURED\]/s);
-    let cleanResponse = response.replace(/\[LEAD_CAPTURED\].*?\[\/LEAD_CAPTURED\]/s, '').trim();
+    let cleanResponse = response
+      .replace(/\[LEAD_CAPTURED\].*?\[\/LEAD_CAPTURED\]/s, '')
+      .replace(/\[BOOK_APPOINTMENT\].*?\[\/BOOK_APPOINTMENT\]/s, '')
+      .trim();
+
+    // Check for appointment booking data
+    const bookingMatch = response.match(/\[BOOK_APPOINTMENT\](.*?)\[\/BOOK_APPOINTMENT\]/s);
+    if (bookingMatch) {
+      try {
+        const bookingData = JSON.parse(bookingMatch[1]);
+        const bookingRes = await fetch('/api/calendar/book', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: SLUG,
+            service: bookingData.service || '',
+            date: bookingData.date || '',
+            time: bookingData.time || '',
+            duration: bookingData.duration || 30,
+            customer_name: bookingData.customer_name || '',
+            customer_phone: bookingData.customer_phone || '',
+            customer_email: bookingData.customer_email || '',
+          }),
+        });
+
+        if (bookingRes.ok) {
+          cleanResponse += ' Appointment confirmed for ' + bookingData.date + ' at ' + bookingData.time + '.';
+        } else {
+          cleanResponse += ' Unfortunately that time slot is not available. Please try another date or time.';
+        }
+      } catch(e) {
+        console.error('Booking error:', e);
+        cleanResponse += ' Sorry, there was an issue processing the booking. Please try again.';
+      }
+    }
 
     addMessage(cleanResponse, 'bot');
     conversationHistory.push({ role: 'assistant', content: cleanResponse });
