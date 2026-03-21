@@ -119,6 +119,22 @@ export default async function handler(req, res) {
     const endTime = endDate.toISOString().slice(11, 16);
     const endDateTime = `${date}T${endTime}:00`;
 
+    // ---- Check availability before booking ----
+    const accessToken = provider === 'microsoft'
+      ? await refreshMicrosoftAccessToken(client, supabaseUrl, supabaseKey)
+      : await refreshAccessToken(client, supabaseUrl, supabaseKey);
+
+    const isAvailable = await checkSlotAvailable(provider, accessToken, date, time, duration, timezone);
+
+    if (!isAvailable) {
+      return res.status(409).json({
+        error: 'This time slot is already booked. Please choose a different time.',
+        date,
+        time,
+        duration,
+      });
+    }
+
     // ---- Build event details ----
     const summary = service
       ? `${service} - ${customer_name || 'Customer'}`
@@ -133,7 +149,6 @@ export default async function handler(req, res) {
     let event;
 
     if (provider === 'microsoft') {
-      const accessToken = await refreshMicrosoftAccessToken(client, supabaseUrl, supabaseKey);
       event = await createMicrosoftEvent(accessToken, {
         summary,
         description: descriptionParts.join('\n'),
@@ -143,7 +158,6 @@ export default async function handler(req, res) {
         customer_email,
       });
     } else {
-      const accessToken = await refreshAccessToken(client, supabaseUrl, supabaseKey);
       event = await createGoogleEvent(accessToken, {
         summary,
         description: descriptionParts.join('\n'),
@@ -195,6 +209,59 @@ export default async function handler(req, res) {
     console.error('Book endpoint error:', error.message);
     return res.status(500).json({ error: 'Something went wrong' });
   }
+}
+
+// ---- Availability check before booking ----
+
+async function checkSlotAvailable(provider, accessToken, date, time, duration, timezone) {
+  const startDT = `${date}T${time}:00`;
+  const startMs = new Date(`${startDT}Z`).getTime();
+  const endMs = startMs + duration * 60 * 1000;
+  const endDT = new Date(endMs).toISOString().replace('.000Z', '');
+
+  let events = [];
+
+  if (provider === 'google') {
+    const timeMin = encodeURIComponent(`${date}T${time}:00Z`);
+    const timeMax = encodeURIComponent(new Date(endMs).toISOString());
+
+    const res = await fetch(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${timeMin}&timeMax=${timeMax}&singleEvents=true&orderBy=startTime&timeZone=${encodeURIComponent(timezone)}`,
+      {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Accept': 'application/json',
+        },
+      }
+    );
+
+    if (res.ok) {
+      const data = await res.json();
+      events = data.items || [];
+    }
+  } else if (provider === 'microsoft') {
+    const startDateTime = encodeURIComponent(`${date}T${time}:00`);
+    const endDateTime = encodeURIComponent(endDT);
+
+    const res = await fetch(
+      `https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=${startDateTime}&endDateTime=${endDateTime}&$select=start,end,subject`,
+      {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Accept': 'application/json',
+          'Prefer': `outlook.timezone="${timezone}"`,
+        },
+      }
+    );
+
+    if (res.ok) {
+      const data = await res.json();
+      events = data.value || [];
+    }
+  }
+
+  // If there are any events in that time window, the slot is taken
+  return events.length === 0;
 }
 
 // ---- Provider resolution ----
