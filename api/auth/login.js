@@ -70,7 +70,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid slug format' });
     }
 
-    const token = generateClientToken(slug, password);
+    const token = await generateClientToken(slug, password);
     if (!token) {
       return res.status(401).json({ error: 'Invalid client credentials' });
     }
