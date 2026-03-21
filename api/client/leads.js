@@ -5,18 +5,22 @@
 // authenticated client, sorted by created_at desc, with
 // summary stats (total, this_month, this_week).
 //
-// GET /api/client/leads?slug=mitssy-dental&password=mitssy-dental2026
+// GET /api/client/leads?slug=mitssy-dental
+//   Authorization: Bearer <JWT>
+//   (or legacy: ?password=... query param)
 //
 // Environment variables required:
 //   SUPABASE_URL         — your Supabase project URL
 //   SUPABASE_SERVICE_KEY — service-role key (bypasses RLS)
 // ============================================================
 
+import { verifyToken, verifyPassword } from '../_auth.js';
+
 export default async function handler(req, res) {
   // ---- CORS ----
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -31,8 +35,8 @@ export default async function handler(req, res) {
   const limit = Math.min(Math.max(parseInt(limitParam, 10) || 100, 1), 1000);
   const offset = Math.max(parseInt(offsetParam, 10) || 0, 0);
 
-  if (!slug || !password) {
-    return res.status(400).json({ error: 'Missing required params: slug and password' });
+  if (!slug) {
+    return res.status(400).json({ error: 'Missing required param: slug' });
   }
 
   // Sanitise slug — only allow alphanumeric, hyphens, underscores
@@ -40,11 +44,26 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid slug format' });
   }
 
-  // ---- Validate password ----
-  const expectedPassword = slug + '2026';
+  // ---- Auth: Bearer token or password fallback ----
+  const authHeader = req.headers['authorization'] || req.headers['Authorization'] || '';
+  let authenticatedViaJwt = false;
 
-  if (password !== expectedPassword) {
-    return res.status(401).json({ error: 'Invalid credentials' });
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7);
+    const secret = process.env.JWT_SECRET || process.env.ADMIN_PASSWORD;
+    if (secret) {
+      const payload = verifyToken(token, secret);
+      if (payload && ((payload.role === 'client' && payload.slug === slug) || payload.role === 'admin')) {
+        authenticatedViaJwt = true;
+      } else if (token && token.includes('.')) {
+        return res.status(401).json({ error: 'Invalid or expired token' });
+      }
+    }
+  }
+
+  // If not authenticated via JWT, require password param
+  if (!authenticatedViaJwt && !password) {
+    return res.status(400).json({ error: 'Missing required params: slug and password (or use Authorization header)' });
   }
 
   // ---- Env check ----
@@ -57,9 +76,10 @@ export default async function handler(req, res) {
   }
 
   try {
-    // ---- Look up client by slug to get client_id ----
+    // ---- Look up client by slug to get client_id (and hash for password auth) ----
+    const selectCols = authenticatedViaJwt ? 'id' : 'id,client_password_hash';
     const clientRes = await fetch(
-      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=id&limit=1`,
+      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=${selectCols}&limit=1`,
       {
         headers: {
           'apikey': supabaseKey,
@@ -80,7 +100,24 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const clientId = clients[0].id;
+    const clientRow = clients[0];
+    const clientId = clientRow.id;
+
+    // ---- Verify password if not already authenticated via JWT ----
+    if (!authenticatedViaJwt) {
+      if (clientRow.client_password_hash) {
+        const valid = await verifyPassword(password, clientRow.client_password_hash);
+        if (!valid) {
+          return res.status(401).json({ error: 'Invalid credentials' });
+        }
+      } else {
+        // Legacy fallback: slug + "2026"
+        const expectedPassword = slug + '2026';
+        if (password !== expectedPassword) {
+          return res.status(401).json({ error: 'Invalid credentials' });
+        }
+      }
+    }
 
     // ---- Fetch all leads for this client, sorted by created_at desc ----
     const leadsRes = await fetch(

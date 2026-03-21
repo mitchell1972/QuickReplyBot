@@ -15,6 +15,8 @@
 //   SUPABASE_SERVICE_KEY — service-role key (bypasses RLS)
 // ============================================================
 
+import { hashPassword } from '../_auth.js';
+
 export default async function handler(req, res) {
   // ---- CORS ----
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -59,7 +61,7 @@ export default async function handler(req, res) {
     // ================================================================
     if (req.method === 'GET') {
       // Fetch all clients (including inactive)
-      const safeColumns = 'id,slug,business_name,business_type,location,phone,email,theme_primary_color,theme_bot_name,theme_bot_avatar,theme_welcome_message,theme_input_placeholder,theme_header_subtitle,quick_replies,system_prompt,webhook_url,plan,rate_limit_per_minute,max_conversations_per_month,is_active,created_at,updated_at,voice_enabled,twilio_phone,voice_greeting,voice_language,voice_name,transfer_phone,calendar_connected,calendar_provider,business_hours_start,business_hours_end,timezone,lead_count,conversation_count';
+      const safeColumns = 'id,slug,business_name,business_type,location,phone,email,theme_primary_color,theme_bot_name,theme_bot_avatar,theme_welcome_message,theme_input_placeholder,theme_header_subtitle,quick_replies,system_prompt,webhook_url,plan,rate_limit_per_minute,max_conversations_per_month,is_active,created_at,updated_at,voice_enabled,twilio_phone,voice_greeting,voice_language,voice_name,transfer_phone,calendar_connected,calendar_provider,business_hours_start,business_hours_end,timezone,lead_count,conversation_count,client_password_hash';
       const clientsRes = await fetch(
         `${supabaseUrl}/rest/v1/clients?select=${safeColumns}&order=created_at.desc`,
         { headers }
@@ -71,6 +73,12 @@ export default async function handler(req, res) {
       }
 
       const clients = await clientsRes.json();
+
+      // Replace raw hash with status indicator — never expose the hash
+      for (const client of clients) {
+        client.password_status = client.client_password_hash ? 'Set' : 'Not set';
+        delete client.client_password_hash;
+      }
 
       return res.status(200).json(clients);
     }
@@ -85,6 +93,12 @@ export default async function handler(req, res) {
         return res.status(400).json({
           error: 'Missing required fields: business_name, slug, system_prompt',
         });
+      }
+
+      // Hash client password if provided (plaintext is never stored)
+      let clientPasswordHash = undefined;
+      if (body.client_password) {
+        clientPasswordHash = await hashPassword(body.client_password);
       }
 
       // Build the payload matching the DB columns
@@ -108,6 +122,11 @@ export default async function handler(req, res) {
         webhook_url: body.webhook_url || null,
         is_active: body.is_active !== undefined ? body.is_active : true,
       };
+
+      // Only include hash in payload when a new password was provided
+      if (clientPasswordHash !== undefined) {
+        payload.client_password_hash = clientPasswordHash;
+      }
 
       let url, method;
 

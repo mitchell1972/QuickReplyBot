@@ -13,6 +13,8 @@
 //   RESEND_API_KEY       — Resend API key for email notifications
 // ============================================================
 
+import { checkRateLimit } from './_cache.js';
+
 function escapeHtml(str) {
   if (!str) return '';
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
@@ -30,6 +32,13 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // ---- Rate limiting (per IP) ----
+  const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown';
+  const rateCheck = await checkRateLimit(`lead:${clientIp}`, 10, 60);
+  if (!rateCheck.allowed) {
+    return res.status(429).json({ error: 'Too many requests. Please try again later.' });
   }
 
   // ---- Validate body ----

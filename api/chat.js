@@ -11,33 +11,7 @@
 //   ALLOWED_ORIGINS (optional — global fallback)
 // ============================================================
 
-import { getCached, setCached } from './_cache.js';
-
-// Per-IP rate limiter (resets on cold start)
-const rateLimitMap = new Map();
-
-function isRateLimited(key, maxPerMinute = 20) {
-  const now = Date.now();
-  const windowMs = 60 * 1000;
-
-  if (!rateLimitMap.has(key)) {
-    rateLimitMap.set(key, []);
-  }
-
-  // Evict map entries if too many keys (prevent memory leak at scale)
-  if (rateLimitMap.size > 50000) {
-    const keys = rateLimitMap.keys();
-    for (let i = 0; i < 10000; i++) {
-      rateLimitMap.delete(keys.next().value);
-    }
-  }
-
-  const timestamps = rateLimitMap.get(key).filter(t => now - t < windowMs);
-  timestamps.push(now);
-  rateLimitMap.set(key, timestamps);
-
-  return timestamps.length > maxPerMinute;
-}
+import { getCached, setCached, checkRateLimit } from './_cache.js';
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -79,7 +53,8 @@ export default async function handler(req, res) {
   const rateLimitKey = slug ? `${clientIp}:${slug}` : clientIp;
   const maxPerMinute = parseInt(process.env.RATE_LIMIT_PER_MINUTE || '20', 10);
 
-  if (isRateLimited(rateLimitKey, maxPerMinute)) {
+  const rateCheck = await checkRateLimit(`chat:${rateLimitKey}`, maxPerMinute, 60);
+  if (!rateCheck.allowed) {
     return res.status(429).json({
       error: 'Too many requests. Please wait a moment and try again.',
     });

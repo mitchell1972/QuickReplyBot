@@ -124,3 +124,53 @@ export function deleteCached(key) {
     kvRequest(['DEL', key]).catch(() => {});
   }
 }
+
+// ---- Rate limiting helper ----
+// Uses KV if available, in-memory Map otherwise
+const rateLimitMap = new Map();
+
+export async function checkRateLimit(key, maxRequests, windowSeconds) {
+  const now = Date.now();
+  const windowMs = windowSeconds * 1000;
+
+  // Try KV first
+  if (kvEnabled) {
+    try {
+      const kvKey = `rl:${key}`;
+      const cached = await getCachedAsync(kvKey);
+      const requests = cached ? JSON.parse(cached) : [];
+
+      // Filter to only requests within the window
+      const recent = requests.filter(t => now - t < windowMs);
+
+      if (recent.length >= maxRequests) {
+        return { allowed: false, remaining: 0, resetIn: Math.ceil((recent[0] + windowMs - now) / 1000) };
+      }
+
+      recent.push(now);
+      setCached(kvKey, JSON.stringify(recent), windowSeconds);
+      return { allowed: true, remaining: maxRequests - recent.length };
+    } catch (e) {
+      // Fall through to in-memory
+    }
+  }
+
+  // In-memory fallback
+  const entry = rateLimitMap.get(key) || { requests: [], windowStart: now };
+  entry.requests = entry.requests.filter(t => now - t < windowMs);
+
+  if (entry.requests.length >= maxRequests) {
+    return { allowed: false, remaining: 0, resetIn: Math.ceil((entry.requests[0] + windowMs - now) / 1000) };
+  }
+
+  entry.requests.push(now);
+  rateLimitMap.set(key, entry);
+
+  // Cleanup old entries
+  if (rateLimitMap.size > 50000) {
+    const oldest = rateLimitMap.keys().next().value;
+    rateLimitMap.delete(oldest);
+  }
+
+  return { allowed: true, remaining: maxRequests - entry.requests.length };
+}

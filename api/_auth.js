@@ -124,6 +124,41 @@ export function verifyToken(token, secret) {
   }
 }
 
+// ---- Password hashing helpers ----
+
+/**
+ * Hash a plaintext password using scrypt with a random salt.
+ * @param {string} password — plaintext password
+ * @returns {Promise<string>} salt:hash string
+ */
+export async function hashPassword(password) {
+  return new Promise((resolve, reject) => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    crypto.scrypt(password, salt, 64, (err, derivedKey) => {
+      if (err) reject(err);
+      resolve(salt + ':' + derivedKey.toString('hex'));
+    });
+  });
+}
+
+/**
+ * Verify a plaintext password against a salt:hash string.
+ * @param {string} password — plaintext password
+ * @param {string} hash — salt:hash string from hashPassword()
+ * @returns {Promise<boolean>}
+ */
+export async function verifyPassword(password, hash) {
+  return new Promise((resolve, reject) => {
+    if (!hash || !password) return resolve(false);
+    const [salt, key] = hash.split(':');
+    if (!salt || !key) return resolve(false);
+    crypto.scrypt(password, salt, 64, (err, derivedKey) => {
+      if (err) reject(err);
+      resolve(crypto.timingSafeEqual(Buffer.from(key, 'hex'), derivedKey));
+    });
+  });
+}
+
 // ---- Token generators ----
 
 /**
@@ -139,14 +174,23 @@ export function generateAdminToken(adminPassword) {
 }
 
 /**
- * Generate a client JWT if the password matches slug + "2026".
+ * Generate a client JWT if the password is valid.
+ * If passwordHash is provided, verifies against the hash (async).
+ * Otherwise falls back to the legacy slug + "2026" check.
  * @param {string} slug — client slug
  * @param {string} password — password to validate
- * @returns {string|null} JWT string, or null if invalid
+ * @param {string} [passwordHash] — stored scrypt hash (optional, for migration)
+ * @returns {Promise<string|null>} JWT string, or null if invalid
  */
-export function generateClientToken(slug, password) {
-  const expectedPassword = slug + '2026';
-  if (!timingSafeCompare(password, expectedPassword)) return null;
+export async function generateClientToken(slug, password, passwordHash) {
+  if (passwordHash) {
+    const valid = await verifyPassword(password, passwordHash);
+    if (!valid) return null;
+  } else {
+    // Legacy fallback: slug + "2026"
+    const expectedPassword = slug + '2026';
+    if (!timingSafeCompare(password, expectedPassword)) return null;
+  }
 
   return createToken({ role: 'client', slug }, getSecret(), 86400);
 }
@@ -226,7 +270,9 @@ export function verifyClientAuth(req, expectedSlug) {
     }
   }
 
-  // 2. password = slug + "2026" (backward compat)
+  // 2. Legacy password fallback (slug + "2026") from request body.
+  //    Each endpoint should prefer DB-backed hash verification;
+  //    this fallback exists only for callers that don't do their own check.
   const { password } = req.body || {};
   if (password && timingSafeCompare(password, expectedSlug + '2026')) {
     return { authenticated: true };

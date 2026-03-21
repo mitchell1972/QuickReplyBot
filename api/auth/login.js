@@ -16,6 +16,7 @@
 // ============================================================
 
 import { generateAdminToken, generateClientToken } from '../_auth.js';
+import { checkRateLimit } from '../_cache.js';
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -29,6 +30,13 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // ---- Rate limiting (per IP) ----
+  const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown';
+  const rateCheck = await checkRateLimit(`login:${clientIp}`, 5, 60);
+  if (!rateCheck.allowed) {
+    return res.status(429).json({ error: 'Too many login attempts. Please try again later.' });
   }
 
   // ---- Validate body ----

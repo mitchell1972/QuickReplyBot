@@ -328,3 +328,57 @@ ALTER TABLE clients ADD COLUMN IF NOT EXISTS timezone text DEFAULT 'Europe/Londo
 
 -- Voice — transfer phone (supplements existing voice columns)
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS transfer_phone text;
+
+-- Per-client hashed password (replaces trivially guessable slug+2026 scheme)
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS client_password_hash text;
+
+-- ============================================================
+-- Tighten RLS policies — deny anon key access (defense-in-depth)
+-- All API access goes through the service key which bypasses RLS.
+-- These policies ensure the anon key cannot read/write any data.
+-- ============================================================
+
+-- Leads
+DROP POLICY IF EXISTS "Authenticated users can read leads" ON leads;
+
+CREATE POLICY "Deny anon read leads" ON leads
+  FOR SELECT USING (false);
+
+CREATE POLICY "Deny anon insert leads" ON leads
+  FOR INSERT WITH CHECK (false);
+
+-- Clients
+DROP POLICY IF EXISTS "Authenticated users can read clients" ON clients;
+
+CREATE POLICY "Deny anon read clients" ON clients
+  FOR SELECT USING (false);
+
+-- Call logs
+DROP POLICY IF EXISTS "Authenticated users can read call_logs" ON call_logs;
+DROP POLICY IF EXISTS "Authenticated users can insert call_logs" ON call_logs;
+
+CREATE POLICY "Deny anon read call_logs" ON call_logs
+  FOR SELECT USING (false);
+
+CREATE POLICY "Deny anon insert call_logs" ON call_logs
+  FOR INSERT WITH CHECK (false);
+
+-- Voice conversations
+DROP POLICY IF EXISTS "Authenticated users can read voice_conversations" ON voice_conversations;
+DROP POLICY IF EXISTS "Authenticated users can insert voice_conversations" ON voice_conversations;
+DROP POLICY IF EXISTS "Authenticated users can update voice_conversations" ON voice_conversations;
+
+CREATE POLICY "Deny anon read voice_conversations" ON voice_conversations
+  FOR SELECT USING (false);
+
+CREATE POLICY "Deny anon insert voice_conversations" ON voice_conversations
+  FOR INSERT WITH CHECK (false);
+
+CREATE POLICY "Deny anon update voice_conversations" ON voice_conversations
+  FOR UPDATE USING (false);
+
+-- Conversations
+DROP POLICY IF EXISTS "Authenticated users can read conversations" ON conversations;
+
+CREATE POLICY "Deny anon read conversations" ON conversations
+  FOR SELECT USING (false);

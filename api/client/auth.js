@@ -12,7 +12,7 @@
 //   SUPABASE_SERVICE_KEY — service-role key (bypasses RLS)
 // ============================================================
 
-import { generateClientToken } from '../_auth.js';
+import { generateClientToken, verifyPassword } from '../_auth.js';
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -40,13 +40,6 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid slug format' });
   }
 
-  // ---- Validate password ----
-  const expectedPassword = slug + '2026';
-
-  if (password !== expectedPassword) {
-    return res.status(401).json({ error: 'Invalid credentials' });
-  }
-
   // ---- Env check ----
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
@@ -57,9 +50,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    // ---- Look up client by slug ----
+    // ---- Look up client by slug (include password hash) ----
     const clientRes = await fetch(
-      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=business_name,slug,theme_primary_color&limit=1`,
+      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=business_name,slug,theme_primary_color,client_password_hash&limit=1`,
       {
         headers: {
           'apikey': supabaseKey,
@@ -82,10 +75,24 @@ export default async function handler(req, res) {
 
     const client = clients[0];
 
+    // ---- Validate password (hash-based or legacy fallback) ----
+    if (client.client_password_hash) {
+      const valid = await verifyPassword(password, client.client_password_hash);
+      if (!valid) {
+        return res.status(401).json({ error: 'Invalid credentials' });
+      }
+    } else {
+      // Legacy fallback: slug + "2026"
+      const expectedPassword = slug + '2026';
+      if (password !== expectedPassword) {
+        return res.status(401).json({ error: 'Invalid credentials' });
+      }
+    }
+
     // Generate a JWT token for the client session
     let token = null;
     try {
-      token = generateClientToken(slug, password);
+      token = await generateClientToken(slug, password, client.client_password_hash);
     } catch (e) {
       // JWT generation is best-effort; dashboard still works without it
       console.error('JWT generation failed:', e.message);
