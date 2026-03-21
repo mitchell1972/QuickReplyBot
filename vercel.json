@@ -80,6 +80,14 @@
       "dest": "/api/calendar/book.js"
     },
     {
+      "src": "/api/calendar/microsoft-connect",
+      "dest": "/api/calendar/microsoft-connect.js"
+    },
+    {
+      "src": "/api/calendar/microsoft-callback",
+      "dest": "/api/calendar/microsoft-callback.js"
+    },
+    {
       "src": "/(.*)",
       "dest": "/public/$1"
     }

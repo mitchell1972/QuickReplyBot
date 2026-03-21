@@ -1,21 +1,24 @@
 // ============================================================
 // api/calendar/book.js — Vercel Serverless Function
 // ============================================================
-// Books an appointment on the client's connected Google Calendar
-// and saves the lead to Supabase.
+// Books an appointment on the client's connected calendar
+// (Google or Microsoft) and saves the lead to Supabase.
 //
 // POST /api/calendar/book
 // Body: { slug, date, time, duration, customer_name,
 //         customer_phone, customer_email, service }
 //
 // Environment variables required:
-//   GOOGLE_CLIENT_ID     — Google OAuth2 client ID
-//   GOOGLE_CLIENT_SECRET — Google OAuth2 client secret
-//   SUPABASE_URL         — Supabase project URL
-//   SUPABASE_SERVICE_KEY — service-role key (bypasses RLS)
+//   GOOGLE_CLIENT_ID        — Google OAuth2 client ID
+//   GOOGLE_CLIENT_SECRET    — Google OAuth2 client secret
+//   MICROSOFT_CLIENT_ID     — Microsoft OAuth2 client ID
+//   MICROSOFT_CLIENT_SECRET — Microsoft OAuth2 client secret
+//   SUPABASE_URL            — Supabase project URL
+//   SUPABASE_SERVICE_KEY    — service-role key (bypasses RLS)
 // ============================================================
 
 import { refreshAccessToken } from './_google-auth.js';
+import { refreshMicrosoftAccessToken } from './_microsoft-auth.js';
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -73,7 +76,7 @@ export default async function handler(req, res) {
   try {
     // ---- Look up client by slug ----
     const clientRes = await fetch(
-      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=id,business_name,google_refresh_token,google_access_token,google_token_expiry,calendar_connected,timezone&limit=1`,
+      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=id,business_name,google_refresh_token,google_access_token,google_token_expiry,microsoft_refresh_token,microsoft_access_token,microsoft_token_expiry,calendar_provider,calendar_connected,timezone&limit=1`,
       {
         headers: {
           'apikey': supabaseKey,
@@ -97,11 +100,15 @@ export default async function handler(req, res) {
     const client = clients[0];
 
     if (!client.calendar_connected) {
-      return res.status(400).json({ error: 'Google Calendar is not connected for this client' });
+      return res.status(400).json({ error: 'Calendar is not connected for this client' });
     }
 
-    // ---- Get a valid access token ----
-    const accessToken = await refreshAccessToken(client, supabaseUrl, supabaseKey);
+    // ---- Determine calendar provider ----
+    const provider = resolveProvider(client);
+
+    if (!provider) {
+      return res.status(400).json({ error: 'No calendar provider connected. Please connect Google or Microsoft Calendar.' });
+    }
 
     // ---- Build event times ----
     const timezone = client.timezone || 'Europe/London';
@@ -112,7 +119,7 @@ export default async function handler(req, res) {
     const endTime = endDate.toISOString().slice(11, 16);
     const endDateTime = `${date}T${endTime}:00`;
 
-    // ---- Create Google Calendar event ----
+    // ---- Build event details ----
     const summary = service
       ? `${service} - ${customer_name || 'Customer'}`
       : customer_name || 'Appointment';
@@ -122,43 +129,30 @@ export default async function handler(req, res) {
     if (customer_phone) descriptionParts.push(`Phone: ${customer_phone}`);
     if (customer_email) descriptionParts.push(`Email: ${customer_email}`);
 
-    const eventPayload = {
-      summary,
-      description: descriptionParts.join('\n'),
-      start: {
-        dateTime: startDateTime,
-        timeZone: timezone,
-      },
-      end: {
-        dateTime: endDateTime,
-        timeZone: timezone,
-      },
-    };
+    // ---- Create calendar event ----
+    let event;
 
-    if (customer_email) {
-      eventPayload.attendees = [{ email: customer_email }];
+    if (provider === 'microsoft') {
+      const accessToken = await refreshMicrosoftAccessToken(client, supabaseUrl, supabaseKey);
+      event = await createMicrosoftEvent(accessToken, {
+        summary,
+        description: descriptionParts.join('\n'),
+        startDateTime,
+        endDateTime,
+        timezone,
+        customer_email,
+      });
+    } else {
+      const accessToken = await refreshAccessToken(client, supabaseUrl, supabaseKey);
+      event = await createGoogleEvent(accessToken, {
+        summary,
+        description: descriptionParts.join('\n'),
+        startDateTime,
+        endDateTime,
+        timezone,
+        customer_email,
+      });
     }
-
-    const calRes = await fetch(
-      'https://www.googleapis.com/calendar/v3/calendars/primary/events',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify(eventPayload),
-      }
-    );
-
-    if (!calRes.ok) {
-      const errText = await calRes.text();
-      console.error('Google Calendar event creation error:', calRes.status, errText);
-      return res.status(502).json({ error: 'Failed to create calendar event' });
-    }
-
-    const event = await calRes.json();
 
     // ---- Save lead to Supabase ----
     const leadPayload = {
@@ -201,4 +195,114 @@ export default async function handler(req, res) {
     console.error('Book endpoint error:', error.message);
     return res.status(500).json({ error: 'Something went wrong' });
   }
+}
+
+// ---- Provider resolution ----
+
+/**
+ * Determine which calendar provider to use based on the client record.
+ * @param {object} client — row from clients table
+ * @returns {'google'|'microsoft'|null}
+ */
+function resolveProvider(client) {
+  if (client.calendar_provider === 'microsoft') return 'microsoft';
+  if (client.calendar_provider === 'google') return 'google';
+
+  // Fallback: infer from available tokens
+  if (client.microsoft_refresh_token && !client.google_refresh_token) return 'microsoft';
+  if (client.google_refresh_token) return 'google';
+
+  return null;
+}
+
+// ---- Google Calendar helpers ----
+
+async function createGoogleEvent(accessToken, details) {
+  const eventPayload = {
+    summary: details.summary,
+    description: details.description,
+    start: {
+      dateTime: details.startDateTime,
+      timeZone: details.timezone,
+    },
+    end: {
+      dateTime: details.endDateTime,
+      timeZone: details.timezone,
+    },
+  };
+
+  if (details.customer_email) {
+    eventPayload.attendees = [{ email: details.customer_email }];
+  }
+
+  const calRes = await fetch(
+    'https://www.googleapis.com/calendar/v3/calendars/primary/events',
+    {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify(eventPayload),
+    }
+  );
+
+  if (!calRes.ok) {
+    const errText = await calRes.text();
+    console.error('Google Calendar event creation error:', calRes.status, errText);
+    throw new Error('Failed to create calendar event');
+  }
+
+  return await calRes.json();
+}
+
+// ---- Microsoft Calendar helpers ----
+
+async function createMicrosoftEvent(accessToken, details) {
+  const eventPayload = {
+    subject: details.summary,
+    body: {
+      contentType: 'text',
+      content: details.description,
+    },
+    start: {
+      dateTime: details.startDateTime,
+      timeZone: details.timezone,
+    },
+    end: {
+      dateTime: details.endDateTime,
+      timeZone: details.timezone,
+    },
+  };
+
+  if (details.customer_email) {
+    eventPayload.attendees = [
+      {
+        emailAddress: { address: details.customer_email },
+        type: 'required',
+      },
+    ];
+  }
+
+  const calRes = await fetch(
+    'https://graph.microsoft.com/v1.0/me/events',
+    {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify(eventPayload),
+    }
+  );
+
+  if (!calRes.ok) {
+    const errText = await calRes.text();
+    console.error('Microsoft Calendar event creation error:', calRes.status, errText);
+    throw new Error('Failed to create calendar event');
+  }
+
+  return await calRes.json();
 }
