@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   // ---- CORS ----
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-password, Authorization');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -27,15 +27,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // ---- Auth ----
-  const adminPassword = process.env.ADMIN_PASSWORD;
-  if (!adminPassword) {
-    console.error('ADMIN_PASSWORD env var not set');
-    return res.status(500).json({ error: 'Server configuration error' });
-  }
-
-  const providedPassword = req.headers['x-admin-password'];
-  if (!providedPassword || providedPassword !== adminPassword) {
+  // ---- Auth (supports JWT Bearer token + legacy x-admin-password header) ----
+  const { verifyAdminAuth } = await import('../_auth.js');
+  const auth = verifyAdminAuth(req);
+  if (!auth.authenticated) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
