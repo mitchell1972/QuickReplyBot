@@ -23,7 +23,9 @@ const VOICE_SYSTEM_ADDENDUM = `
 
 You are speaking on a phone call. Keep responses short (1-3 sentences). Be conversational and natural. Don't use markdown, bullet points, or formatting — speak naturally. When you've captured the caller's name and phone/email, include the [LEAD_CAPTURED] JSON block exactly like this:
 [LEAD_CAPTURED]{"name":"...","phone":"...","email":"...","details":"..."}[/LEAD_CAPTURED]
-Continue speaking naturally after the block — the caller will not see it.`;
+Continue speaking naturally after the block — the caller will not see it.
+
+If the caller asks to speak to a real person, a human, someone in charge, the manager, or the business owner, respond with exactly [TRANSFER_CALL] at the end of your message. Say something like "Of course, let me put you through now." before the tag. The caller will not see the tag.`;
 
 export default async function handler(req, res) {
   // ---- CORS ----
@@ -119,7 +121,7 @@ export default async function handler(req, res) {
 
     // ---- Fetch client system prompt from Supabase ----
     const clientRes = await fetch(
-      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=system_prompt,business_name,email&limit=1`,
+      `${supabaseUrl}/rest/v1/clients?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=system_prompt,business_name,email,transfer_phone,voice_name,voice_language&limit=1`,
       {
         headers: {
           'apikey': supabaseKey,
@@ -193,9 +195,13 @@ export default async function handler(req, res) {
       }
     }
 
+    // ---- Detect transfer request ----
+    const wantsTransfer = rawReply.includes('[TRANSFER_CALL]');
+
     // ---- Clean response for speech ----
     const cleanReply = rawReply
       .replace(/\[LEAD_CAPTURED\].*?\[\/LEAD_CAPTURED\]/gs, '')
+      .replace(/\[TRANSFER_CALL\]/g, '')
       .trim();
 
     // ---- Add assistant message to conversation ----
@@ -215,6 +221,41 @@ export default async function handler(req, res) {
       conversationCache.delete(oldest);
     }
 
+    // Use client's chosen voice and language
+    const voiceName = client.voice_name || 'Polly.Amy';
+    const voiceLang = client.voice_language || 'en-GB';
+
+    // ---- Handle transfer to human ----
+    if (wantsTransfer && client.transfer_phone) {
+      res.setHeader('Content-Type', 'text/xml');
+      return res.status(200).send(
+        `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Say voice="${escapeXml(voiceName)}">${escapeXml(cleanReply)}</Say>
+  <Dial callerId="${escapeXml(req.body.To || '')}" timeout="30">
+    ${escapeXml(client.transfer_phone)}
+  </Dial>
+  <Say voice="${escapeXml(voiceName)}">Sorry, no one was available to take your call. We'll get back to you as soon as possible. Goodbye.</Say>
+  <Hangup/>
+</Response>`
+      );
+    }
+
+    if (wantsTransfer && !client.transfer_phone) {
+      // No transfer number configured — apologise
+      const actionUrl = `/api/voice/respond?CallSid=${encodeURIComponent(CallSid)}&slug=${encodeURIComponent(slug)}`;
+      res.setHeader('Content-Type', 'text/xml');
+      return res.status(200).send(
+        `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Say voice="${escapeXml(voiceName)}">I'm sorry, there's no one available to take your call right now. But I've got your details and someone will call you back as soon as possible. Is there anything else I can help with?</Say>
+  <Gather input="speech" action="${escapeXml(actionUrl)}" method="POST" speechTimeout="auto" language="${escapeXml(voiceLang)}" />
+  <Say voice="${escapeXml(voiceName)}">Goodbye.</Say>
+  <Hangup/>
+</Response>`
+      );
+    }
+
     // ---- Determine if conversation is ending ----
     const lowerReply = cleanReply.toLowerCase();
     const isGoodbye = lowerReply.includes('goodbye') ||
@@ -230,7 +271,7 @@ export default async function handler(req, res) {
       return res.status(200).send(
         `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="Polly.Amy">${escapeXml(cleanReply)}</Say>
+  <Say voice="${escapeXml(voiceName)}">${escapeXml(cleanReply)}</Say>
   <Hangup/>
 </Response>`
       );
@@ -242,9 +283,9 @@ export default async function handler(req, res) {
     return res.status(200).send(
       `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="Polly.Amy">${escapeXml(cleanReply)}</Say>
-  <Gather input="speech" action="${escapeXml(actionUrl)}" method="POST" speechTimeout="auto" language="en-GB" />
-  <Say voice="Polly.Amy">Are you still there? Goodbye.</Say>
+  <Say voice="${escapeXml(voiceName)}">${escapeXml(cleanReply)}</Say>
+  <Gather input="speech" action="${escapeXml(actionUrl)}" method="POST" speechTimeout="auto" language="${escapeXml(voiceLang)}" />
+  <Say voice="${escapeXml(voiceName)}">Are you still there? Goodbye.</Say>
   <Hangup/>
 </Response>`
     );
