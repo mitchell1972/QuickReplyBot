@@ -224,7 +224,12 @@ ABOUT:
 
 When you detect the user has provided their name and phone or email (or you've asked and received them), format a JSON block at the very end of your message like this:
 [LEAD_CAPTURED]{"name":"John Smith","phone":"07700900123","email":"john@example.com","details":"Interested in QuickReply chatbot"}[/LEAD_CAPTURED]
-Do NOT show this block to the user. It will be parsed by the system.`,
+Do NOT show this block to the user. It will be parsed by the system.
+
+APPOINTMENT BOOKING:
+If the user wants to book an appointment or discovery call, collect: 1) The service/type of meeting, 2) Their preferred date (YYYY-MM-DD format), 3) Their preferred time (HH:MM 24hr format), 4) Their name, phone, and email. Once you have all details, include this tag at the end of your message:
+[BOOK_APPOINTMENT]{"service":"Discovery Call","date":"2026-03-25","time":"14:00","duration":30,"customer_name":"John Smith","customer_phone":"07700900123","customer_email":"john@example.com"}[/BOOK_APPOINTMENT]
+Do NOT show this block to the user. The system will check calendar availability and create the booking. If the slot is taken, suggest an alternative time.`,
 
   // API endpoint — set this to your serverless function URL
   apiEndpoint: "/api/chat",
@@ -332,13 +337,50 @@ async function sendMessage(overrideText) {
     const response = await callClaudeAPI(text);
     hideTyping();
     
-    // Check for lead capture data
+    // Check for lead capture and booking data
     const leadMatch = response.match(/\[LEAD_CAPTURED\](.*?)\[\/LEAD_CAPTURED\]/s);
-    let cleanResponse = response.replace(/\[LEAD_CAPTURED\].*?\[\/LEAD_CAPTURED\]/s, '').trim();
-    
+    const bookingMatch = response.match(/\[BOOK_APPOINTMENT\](.*?)\[\/BOOK_APPOINTMENT\]/s);
+    let cleanResponse = response
+      .replace(/\[LEAD_CAPTURED\].*?\[\/LEAD_CAPTURED\]/s, '')
+      .replace(/\[BOOK_APPOINTMENT\].*?\[\/BOOK_APPOINTMENT\]/s, '')
+      .trim();
+
+    // Handle booking if detected
+    if (bookingMatch) {
+      try {
+        const bookingData = JSON.parse(bookingMatch[1]);
+        const bookRes = await fetch('/api/calendar/book', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: 'mitoba',
+            service: bookingData.service || '',
+            date: bookingData.date || '',
+            time: bookingData.time || '',
+            duration: bookingData.duration || 30,
+            customer_name: bookingData.customer_name || '',
+            customer_phone: bookingData.customer_phone || '',
+            customer_email: bookingData.customer_email || '',
+          }),
+        });
+        if (bookRes.ok) {
+          cleanResponse += '\n\n✅ Your appointment has been confirmed and added to the calendar!';
+        } else {
+          const bookErr = await bookRes.json().catch(() => ({}));
+          if (bookRes.status === 409) {
+            cleanResponse += '\n\nUnfortunately that time slot is already taken. Could you try a different date or time?';
+          } else {
+            cleanResponse += '\n\nThere was an issue booking that slot. Please try another time or contact us directly.';
+          }
+        }
+      } catch(e) {
+        console.error('Booking error:', e);
+      }
+    }
+
     addMessage(cleanResponse, 'bot');
     conversationHistory.push({ role: 'assistant', content: cleanResponse });
-    
+
     if (leadMatch) {
       try {
         const leadData = JSON.parse(leadMatch[1]);
